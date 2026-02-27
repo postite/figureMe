@@ -1,11 +1,11 @@
 package  views;
 import js.node.vm.Script.ScriptOptions;
-import cross.NanoCast;
+
 import haxe.macro.Compiler;
 import tink.template.Html;
 using Lambda;
 import poscope.wire.IHead;
-import cross.Types;
+import model.Types;
 
 class Layout implements poscope.wire.ILayout{
 
@@ -71,58 +71,10 @@ class Home {
     public static function render(data:String):Html;
 }
 
-class One {
-    @:template('one')
-    public static function render(nano:NanoCast):Html;
-}
-class Editor {
-    @:template('editor')
-    public static function render( viewContent:String,id:String):Html;
-}
 
-class Glossaire {
 
-    @:template('glossaire')
-    public static function render(tab:Array<{def:String,link:String}>):Html;
-}
-class Aside{
-    @:template("aside")
-    public static function render(menu:Html,tab:Array<{def:String,link:String}>):Html;
 
-}
 
-class ArtsView{
-    @:template('artsview')
-    public static function render(all:Array<Art>):Html;
-}
-
-class ArtView{
-    @:template('artview')
-    public static function render(art:Art):Html;
-}
-
-//obsolete
-class GallerieMap{
-    @:template('galleriemap')
-    //public static function render(map:Map<String,Array<Sketch>>):Html;
-    public static function render(artsTagged:Map<Art,Array<Tag>>,tags:Array<Tag>):Html;
-}
-
-class Gallerie{
-    @:template('gallerie')
-    //public static function render(map:Map<String,Array<Sketch>>):Html;
-    public static function render(arts:Array<Art>,tags:Array<Tag>,?curTag:String):Html;
-}
-
-class CollectionsView {
-    @:template('collectionview')
-    public static function render(tags:Array<Art&{tagId:Int,tag:String}>):Html;
-}
-
-class Timeline {
-    @:template('timeline')
-    public static function render(arts:Array<Art>):Html;
-}
 
 
 

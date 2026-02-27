@@ -41,6 +41,6 @@
 -lib hxnodejs
 -main app.Server
 --js www/server.js
---cmd cp package.json www/package.json
--cmd cp package-lock.json www/package-lock.json
-#-cmd cp sketchomaton.db www/sketchomaton.db
+# --cmd cp package.json www/package.json
+# -cmd cp package-lock.json www/package-lock.json
+# #-cmd cp sketchomaton.db www/sketchomaton.db

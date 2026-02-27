@@ -1,7 +1,6 @@
 package cross;
 
 
-
 import tink.url.Host;
 import tink.Url;
 using Std;

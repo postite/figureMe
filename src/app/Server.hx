@@ -1,6 +1,6 @@
 package app;
 
-package app;
+
 
 #if nodejs
 import js.Syntax;
