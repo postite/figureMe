@@ -2,35 +2,55 @@ package model;
 
 import tink.sql.Types;
 
+#if server
+typedef SqlString = VarChar<255>;
+typedef SqlText = Text;
+typedef SqlDateTime = DateTime;
+#else
+typedef SqlString = String;
+typedef SqlText = String;
+typedef SqlDateTime = Date;
+#end
+
+
+
+//not a table 
+typedef Slot = {
+    final start:Date;
+    final end:Date;
+    @:optional final available:Bool; // Utile pour l'UI
+}
+
 typedef Artist = {
-    @:autoIncrement @:primary var id:Id<Artist>;
-    var name:VarChar<255>;
-    var bio:Text;
+    @:optional @:primary @:autoIncrement
+    final id:Id<Artist>;
+    final name:SqlString;
+    final bio:SqlText;
 }
 
 typedef Studio = {
-    @:autoIncrement @:primary var id:Id<Studio>;
-    var name:VarChar<255>;
-    var address:VarChar<255>;
+    @:optional @:primary @:autoIncrement
+    final id:Id<Studio>;
+    final name:SqlString;
+    final address:SqlString;
 }
 
-/**
- * Disponibilités théoriques (ex: l'artiste est libre le lundi)
- */
 typedef Availability = {
-    @:autoIncrement @:primary var id:Id<Availability>;
-    var ownerId:Int; // ID de l'artiste ou du studio
-    var isStudio:Bool; // Flag pour différencier le type de ressource
-    var dayOfWeek:Int; // 0-6
-    var startMinute:Int; // Minutes depuis minuit (ex: 540 pour 09:00)
-    var endMinute:Int;   // Plus simple pour les calculs SQL que des Strings
+    @:optional @:primary @:autoIncrement
+    final id:Id<Availability>;
+    final ownerId:Int;      // ID de l'artiste ou du studio
+    final isStudio:Bool;
+    final dayOfWeek:Int;    // 0-6
+    final startMin:Int;     // Minutes depuis minuit
+    final endMin:Int;
 }
 
 typedef Booking = {
-    @:autoIncrement @:primary var id:Id<Booking>;
-    var artistId:Id<Artist>;
-    var studioId:Id<Studio>;
-    var startTime:DateTime;
-    var endTime:DateTime;
-    var status:VarChar<32>; // "pending", "confirmed"
+    @:optional @:primary @:autoIncrement
+    final id:Id<Booking>;
+    final artistId:Id<Artist>;
+    final studioId:Id<Studio>;
+    final startTime:SqlDateTime;
+    final endTime:SqlDateTime;
+    final status:SqlString; // "confirmed", "pending", etc.
 }

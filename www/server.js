@@ -693,6 +693,21 @@ Type.enumParameters = function(e) {
 		return [];
 	}
 };
+var apis_BookingService = function(db) {
+	this.db = db;
+};
+$hxClasses["apis.BookingService"] = apis_BookingService;
+apis_BookingService.__name__ = "apis.BookingService";
+apis_BookingService.prototype = {
+	db: null
+	,getValidSlots: function(artistId,studioId,date) {
+		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success([])));
+	}
+	,createBooking: function(booking) {
+		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(booking)));
+	}
+	,__class__: apis_BookingService
+};
 var apis_ImageApi = function() {
 };
 $hxClasses["apis.ImageApi"] = apis_ImageApi;
@@ -822,6 +837,24 @@ apis_Taille.toStr = function(t) {
 apis_Taille.toName = function(t) {
 	return t.n;
 };
+var apis_Setup = function() { };
+$hxClasses["apis.Setup"] = apis_Setup;
+apis_Setup.__name__ = "apis.Setup";
+apis_Setup.initTables = function(db) {
+	var f = function(f) {
+		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(500,f.message,{ fileName : "src/apis/Setup.hx", lineNumber : 18, className : "apis.Setup", methodName : "initTables"}))));
+	};
+	return tink_core_Future.flatMap(tink_core_Promise.next(tink_core_Promise.inParallel([db.User.create(),db.Profile.create(),db.Artist.create(),db.Studio.create(),db.Availability.create(),db.Booking.create()]),function(noise) {
+		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success({ msg : "setup ok"})));
+	}),function(o) {
+		switch(o._hx_index) {
+		case 0:
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(o));
+		case 1:
+			return f(o.failure);
+		}
+	});
+};
 var tink_sql_DatabaseDefinition = function() { };
 $hxClasses["tink.sql.DatabaseDefinition"] = tink_sql_DatabaseDefinition;
 tink_sql_DatabaseDefinition.__name__ = "tink.sql.DatabaseDefinition";
@@ -859,6 +892,7 @@ cross_ICrossRoot.prototype = {
 	,__class__: cross_ICrossRoot
 };
 var app_Root = function() {
+	this.booking = new routes_BookingRoute(new apis_BookingService(app_Lite.connect()));
 	this.autho = new auth_AuthRoute();
 	this.nav = [];
 	haxe_Log.trace("hello",{ fileName : "src/app/Root.hx", lineNumber : 47, className : "app.Root", methodName : "new"});
@@ -873,8 +907,12 @@ app_Root.__interfaces__ = [cross_ICrossRoot];
 app_Root.prototype = {
 	nav: null
 	,autho: null
+	,booking: null
 	,home: function() {
 		return tink_Url.fromString("/eye");
+	}
+	,setup: function() {
+		return apis_Setup.initTables(app_Lite.connect());
 	}
 	,notFound: function(err) {
 		return poscope_wire_Actor.withLayout(views_Error.render(err)).render();
@@ -889,7 +927,7 @@ app_Root.prototype = {
 };
 var app_MeHtml = {};
 app_MeHtml._new = function(s) {
-	haxe_Log.trace("Mehtml",{ fileName : "src/app/Root.hx", lineNumber : 119, className : "app._Root.MeHtml_Impl_", methodName : "_new"});
+	haxe_Log.trace("Mehtml",{ fileName : "src/app/Root.hx", lineNumber : 127, className : "app._Root.MeHtml_Impl_", methodName : "_new"});
 	return s;
 };
 app_MeHtml.toHtml = function(this1) {
@@ -5862,6 +5900,21 @@ poscope_wire_Log.log = function(msg,$with,pos) {
 	}
 	haxe_Log.trace("" + pos.className + " " + pos.lineNumber + " " + $with + ": " + Std.string(msg),{ fileName : "poscope/wire/Log.hx", lineNumber : 5, className : "poscope.wire.Log", methodName : "log"});
 	return msg;
+};
+var routes_BookingRoute = function(service) {
+	this.service = service;
+};
+$hxClasses["routes.BookingRoute"] = routes_BookingRoute;
+routes_BookingRoute.__name__ = "routes.BookingRoute";
+routes_BookingRoute.prototype = {
+	service: null
+	,getSlots: function(query) {
+		return this.service.getValidSlots(query.artistId,query.studioId,query.date);
+	}
+	,confirm: function(body) {
+		return this.service.createBooking(body);
+	}
+	,__class__: routes_BookingRoute
 };
 var sys_io_FileInput = function(fd) {
 	this.hasReachedEof = false;
@@ -14084,6 +14137,533 @@ tink_json_Parser10.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
+		var v_access = 0;
+		var hasv_access = false;
+		var v_id = null;
+		var v_mail = null;
+		var hasv_mail = false;
+		var v_name = null;
+		var hasv_name = false;
+		var v_profile_id = 0;
+		var hasv_profile_id = false;
+		var v_tel = null;
+		var v_user_id = 0;
+		var hasv_user_id = false;
+		var __start__ = this.pos;
+		while(true) {
+			var _g = this.source.charCodeAt(this.pos++);
+			var _hx_tmp;
+			if(_g == 123 == true) {
+				break;
+			} else {
+				_hx_tmp = _g < 33;
+				if(_hx_tmp != true) {
+					this.die("expected " + "{");
+				}
+			}
+		}
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var tmp;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			tmp = true;
+		} else {
+			tmp = false;
+		}
+		if(!tmp) {
+			_hx_loop4: while(true) {
+				while(true) {
+					var _g = this.source.charCodeAt(this.pos++);
+					var _hx_tmp;
+					if(_g == 34 == true) {
+						break;
+					} else {
+						_hx_tmp = _g < 33;
+						if(_hx_tmp != true) {
+							this.die("expected " + "\"");
+						}
+					}
+				}
+				cur = this.source.charCodeAt(this.pos++);
+				switch(cur) {
+				case 97:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 99) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 99) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 101) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 115) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 115) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 34) {
+											while(true) {
+												var _g1 = this.source.charCodeAt(this.pos++);
+												var _hx_tmp1;
+												if(_g1 == 58 == true) {
+													break;
+												} else {
+													_hx_tmp1 = _g1 < 33;
+													if(_hx_tmp1 != true) {
+														this.die("expected " + ":");
+													}
+												}
+											}
+											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+											v_access = parseInt(this.parseNumber());
+											hasv_access = true;
+											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+											var tmp;
+											if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+												this.pos += 1;
+												tmp = true;
+											} else {
+												tmp = false;
+											}
+											if(!tmp) {
+												break _hx_loop4;
+											} else {
+												continue;
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 105:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 100) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 34) {
+							while(true) {
+								var _g2 = this.source.charCodeAt(this.pos++);
+								var _hx_tmp2;
+								if(_g2 == 58 == true) {
+									break;
+								} else {
+									_hx_tmp2 = _g2 < 33;
+									if(_hx_tmp2 != true) {
+										this.die("expected " + ":");
+									}
+								}
+							}
+							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+							var __start__1 = this.pos;
+							var rep = parseInt(this.parseNumber());
+							try {
+								v_id = tink_json_Representation.get(rep);
+							} catch( _g3 ) {
+								v_id = this.die(Std.string(haxe_Exception.caught(_g3).unwrap()),__start__1);
+							}
+							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+							var tmp1;
+							if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+								this.pos += 1;
+								tmp1 = true;
+							} else {
+								tmp1 = false;
+							}
+							if(!tmp1) {
+								break _hx_loop4;
+							} else {
+								continue;
+							}
+						}
+					}
+					break;
+				case 109:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 97) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 105) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 108) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 34) {
+									while(true) {
+										var _g4 = this.source.charCodeAt(this.pos++);
+										var _hx_tmp3;
+										if(_g4 == 58 == true) {
+											break;
+										} else {
+											_hx_tmp3 = _g4 < 33;
+											if(_hx_tmp3 != true) {
+												this.die("expected " + ":");
+											}
+										}
+									}
+									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+									v_mail = tink_json_JsonString.toString(this.parseString());
+									hasv_mail = true;
+									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+									var tmp2;
+									if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+										this.pos += 1;
+										tmp2 = true;
+									} else {
+										tmp2 = false;
+									}
+									if(!tmp2) {
+										break _hx_loop4;
+									} else {
+										continue;
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 110:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 97) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 109) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 101) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 34) {
+									while(true) {
+										var _g5 = this.source.charCodeAt(this.pos++);
+										var _hx_tmp4;
+										if(_g5 == 58 == true) {
+											break;
+										} else {
+											_hx_tmp4 = _g5 < 33;
+											if(_hx_tmp4 != true) {
+												this.die("expected " + ":");
+											}
+										}
+									}
+									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+									v_name = tink_json_JsonString.toString(this.parseString());
+									hasv_name = true;
+									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+									var tmp3;
+									if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+										this.pos += 1;
+										tmp3 = true;
+									} else {
+										tmp3 = false;
+									}
+									if(!tmp3) {
+										break _hx_loop4;
+									} else {
+										continue;
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 112:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 114) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 111) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 102) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 105) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 108) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 101) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 95) {
+												cur = this.source.charCodeAt(this.pos++);
+												if(cur == 105) {
+													cur = this.source.charCodeAt(this.pos++);
+													if(cur == 100) {
+														cur = this.source.charCodeAt(this.pos++);
+														if(cur == 34) {
+															while(true) {
+																var _g6 = this.source.charCodeAt(this.pos++);
+																var _hx_tmp5;
+																if(_g6 == 58 == true) {
+																	break;
+																} else {
+																	_hx_tmp5 = _g6 < 33;
+																	if(_hx_tmp5 != true) {
+																		this.die("expected " + ":");
+																	}
+																}
+															}
+															while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+															v_profile_id = parseInt(this.parseNumber());
+															hasv_profile_id = true;
+															while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+															var tmp4;
+															if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+																this.pos += 1;
+																tmp4 = true;
+															} else {
+																tmp4 = false;
+															}
+															if(!tmp4) {
+																break _hx_loop4;
+															} else {
+																continue;
+															}
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 116:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 101) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 108) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 34) {
+								while(true) {
+									var _g7 = this.source.charCodeAt(this.pos++);
+									var _hx_tmp6;
+									if(_g7 == 58 == true) {
+										break;
+									} else {
+										_hx_tmp6 = _g7 < 33;
+										if(_hx_tmp6 != true) {
+											this.die("expected " + ":");
+										}
+									}
+								}
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								var v_tel1;
+								if(this.max > this.pos + 3 && this.source.charCodeAt(this.pos) == 110 && this.source.charCodeAt(this.pos + 1) == 117 && this.source.charCodeAt(this.pos + 2) == 108 && this.source.charCodeAt(this.pos + 3) == 108) {
+									this.pos += 4;
+									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+									v_tel1 = true;
+								} else {
+									v_tel1 = false;
+								}
+								v_tel = v_tel1 ? null : tink_json_JsonString.toString(this.parseString());
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								var tmp5;
+								if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+									this.pos += 1;
+									tmp5 = true;
+								} else {
+									tmp5 = false;
+								}
+								if(!tmp5) {
+									break _hx_loop4;
+								} else {
+									continue;
+								}
+							}
+						}
+					}
+					break;
+				case 117:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 115) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 101) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 114) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 95) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 105) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 100) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 34) {
+												while(true) {
+													var _g8 = this.source.charCodeAt(this.pos++);
+													var _hx_tmp7;
+													if(_g8 == 58 == true) {
+														break;
+													} else {
+														_hx_tmp7 = _g8 < 33;
+														if(_hx_tmp7 != true) {
+															this.die("expected " + ":");
+														}
+													}
+												}
+												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+												var __start__2 = this.pos;
+												var rep1 = parseInt(this.parseNumber());
+												try {
+													v_user_id = tink_json_Representation.get(rep1);
+												} catch( _g9 ) {
+													v_user_id = this.die(Std.string(haxe_Exception.caught(_g9).unwrap()),__start__2);
+												}
+												hasv_user_id = true;
+												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+												var tmp6;
+												if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+													this.pos += 1;
+													tmp6 = true;
+												} else {
+													tmp6 = false;
+												}
+												if(!tmp6) {
+													break _hx_loop4;
+												} else {
+													continue;
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				}
+				if(cur != 34) {
+					this.skipString();
+				}
+				while(true) {
+					var _g10 = this.source.charCodeAt(this.pos++);
+					var _hx_tmp8;
+					if(_g10 == 58 == true) {
+						break;
+					} else {
+						_hx_tmp8 = _g10 < 33;
+						if(_hx_tmp8 != true) {
+							this.die("expected " + ":");
+						}
+					}
+				}
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				this.skipValue();
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				var tmp7;
+				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+					this.pos += 1;
+					tmp7 = true;
+				} else {
+					tmp7 = false;
+				}
+				if(!tmp7) {
+					break;
+				}
+			}
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			var tmp;
+			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+				this.pos += 1;
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				tmp = true;
+			} else {
+				tmp = false;
+			}
+			if(!tmp) {
+				this.die("Expected " + "}");
+			}
+		}
+		var __missing__ = function(field) {
+			return _gthis.die("missing field \"" + field + "\"",__start__);
+		};
+		return { access : hasv_access ? v_access : __missing__("access"), id : v_id, mail : hasv_mail ? v_mail : __missing__("mail"), name : hasv_name ? v_name : __missing__("name"), profile_id : hasv_profile_id ? v_profile_id : __missing__("profile_id"), tel : v_tel, user_id : hasv_user_id ? v_user_id : __missing__("user_id")};
+	}
+	,parse: function(source) {
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		this.init(source);
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var ret;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 91) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			ret = true;
+		} else {
+			ret = false;
+		}
+		if(!ret) {
+			this.die("Expected " + "[");
+		}
+		var __ret = [];
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var ret;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			ret = true;
+		} else {
+			ret = false;
+		}
+		if(!ret) {
+			while(true) {
+				__ret.push(this.process0());
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				var ret;
+				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+					this.pos += 1;
+					while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+					ret = true;
+				} else {
+					ret = false;
+				}
+				if(!ret) {
+					break;
+				}
+			}
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			var ret;
+			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
+				this.pos += 1;
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				ret = true;
+			} else {
+				ret = false;
+			}
+			if(!ret) {
+				this.die("Expected " + "]");
+			}
+		}
+		var ret = tink_pure_List.fromArray(__ret);
+		var _g = 0;
+		var _g1 = this.afterParsing;
+		while(_g < _g1.length) {
+			var f = _g1[_g];
+			++_g;
+			f();
+		}
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		return ret;
+	}
+	,tryParse: function(source) {
+		var _gthis = this;
+		return tink_core_TypedError.catchExceptions(function() {
+			var ret = _gthis.parse(source);
+			while(_gthis.source.charCodeAt(_gthis.pos) < 33) _gthis.pos++;
+			if(_gthis.pos < _gthis.max) {
+				_gthis.die("Invalid data after JSON document");
+			}
+			return ret;
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser10", methodName : "tryParse"});
+	}
+	,__class__: tink_json_Parser10
+});
+var tink_json_Parser11 = function() {
+	tink_json_BasicParser.call(this);
+};
+$hxClasses["tink.json.Parser11"] = tink_json_Parser11;
+tink_json_Parser11.__name__ = "tink.json.Parser11";
+tink_json_Parser11.__super__ = tink_json_BasicParser;
+tink_json_Parser11.prototype = $extend(tink_json_BasicParser.prototype,{
+	process0: function() {
+		var _gthis = this;
+		var cur = 0;
 		var v_id = null;
 		var v_name = null;
 		var hasv_name = false;
@@ -14441,17 +15021,17 @@ tink_json_Parser10.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser10", methodName : "tryParse"});
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser11", methodName : "tryParse"});
 	}
-	,__class__: tink_json_Parser10
+	,__class__: tink_json_Parser11
 });
-var tink_json_Parser11 = function() {
+var tink_json_Parser12 = function() {
 	tink_json_BasicParser.call(this);
 };
-$hxClasses["tink.json.Parser11"] = tink_json_Parser11;
-tink_json_Parser11.__name__ = "tink.json.Parser11";
-tink_json_Parser11.__super__ = tink_json_BasicParser;
-tink_json_Parser11.prototype = $extend(tink_json_BasicParser.prototype,{
+$hxClasses["tink.json.Parser12"] = tink_json_Parser12;
+tink_json_Parser12.__name__ = "tink.json.Parser12";
+tink_json_Parser12.__super__ = tink_json_BasicParser;
+tink_json_Parser12.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
@@ -14917,17 +15497,17 @@ tink_json_Parser11.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser11", methodName : "tryParse"});
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser12", methodName : "tryParse"});
 	}
-	,__class__: tink_json_Parser11
+	,__class__: tink_json_Parser12
 });
-var tink_json_Parser12 = function() {
+var tink_json_Parser13 = function() {
 	tink_json_BasicParser.call(this);
 };
-$hxClasses["tink.json.Parser12"] = tink_json_Parser12;
-tink_json_Parser12.__name__ = "tink.json.Parser12";
-tink_json_Parser12.__super__ = tink_json_BasicParser;
-tink_json_Parser12.prototype = $extend(tink_json_BasicParser.prototype,{
+$hxClasses["tink.json.Parser13"] = tink_json_Parser13;
+tink_json_Parser13.__name__ = "tink.json.Parser13";
+tink_json_Parser13.__super__ = tink_json_BasicParser;
+tink_json_Parser13.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
 		var tmp;
@@ -14943,7 +15523,7 @@ tink_json_Parser12.prototype = $extend(tink_json_BasicParser.prototype,{
 			if(_g == "None") {
 				return haxe_ds_Option.None;
 			} else {
-				throw haxe_Exception.thrown(new tink_core_TypedError(422,"Invalid constructor " + _g,{ fileName : "tink/json/macros/GenReader.hx", lineNumber : 443, className : "tink.json.Parser12", methodName : "process0"}));
+				throw haxe_Exception.thrown(new tink_core_TypedError(422,"Invalid constructor " + _g,{ fileName : "tink/json/macros/GenReader.hx", lineNumber : 443, className : "tink.json.Parser13", methodName : "process0"}));
 			}
 		} else {
 			var __ret = this.process1();
@@ -14951,7 +15531,7 @@ tink_json_Parser12.prototype = $extend(tink_json_BasicParser.prototype,{
 			if(_g != null) {
 				return haxe_ds_Option.Some(_g.v);
 			} else {
-				throw haxe_Exception.thrown(new tink_core_TypedError(422,"Cannot process " + Std.string(__ret),{ fileName : "tink/json/macros/GenReader.hx", lineNumber : 432, className : "tink.json.Parser12", methodName : "process0"}));
+				throw haxe_Exception.thrown(new tink_core_TypedError(422,"Cannot process " + Std.string(__ret),{ fileName : "tink/json/macros/GenReader.hx", lineNumber : 432, className : "tink.json.Parser13", methodName : "process0"}));
 			}
 		}
 	}
@@ -15577,9 +16157,9 @@ tink_json_Parser12.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser12", methodName : "tryParse"});
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser13", methodName : "tryParse"});
 	}
-	,__class__: tink_json_Parser12
+	,__class__: tink_json_Parser13
 });
 var tink_json_Parser2 = function() {
 	tink_json_BasicParser.call(this);
@@ -16521,6 +17101,450 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
+		var v__22 = 0;
+		var hasv__22 = false;
+		var v__23 = null;
+		var hasv__23 = false;
+		var v__24 = null;
+		var v__25 = null;
+		var hasv__25 = false;
+		var v__26 = null;
+		var hasv__26 = false;
+		var v__27 = 0;
+		var hasv__27 = false;
+		var __start__ = this.pos;
+		while(true) {
+			var _g = this.source.charCodeAt(this.pos++);
+			var _hx_tmp;
+			if(_g == 123 == true) {
+				break;
+			} else {
+				_hx_tmp = _g < 33;
+				if(_hx_tmp != true) {
+					this.die("expected " + "{");
+				}
+			}
+		}
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var tmp;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			tmp = true;
+		} else {
+			tmp = false;
+		}
+		if(!tmp) {
+			_hx_loop4: while(true) {
+				while(true) {
+					var _g = this.source.charCodeAt(this.pos++);
+					var _hx_tmp;
+					if(_g == 34 == true) {
+						break;
+					} else {
+						_hx_tmp = _g < 33;
+						if(_hx_tmp != true) {
+							this.die("expected " + "\"");
+						}
+					}
+				}
+				cur = this.source.charCodeAt(this.pos++);
+				switch(cur) {
+				case 97:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 114) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 116) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 105) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 115) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 116) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 73) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 100) {
+												cur = this.source.charCodeAt(this.pos++);
+												if(cur == 34) {
+													while(true) {
+														var _g1 = this.source.charCodeAt(this.pos++);
+														var _hx_tmp1;
+														if(_g1 == 58 == true) {
+															break;
+														} else {
+															_hx_tmp1 = _g1 < 33;
+															if(_hx_tmp1 != true) {
+																this.die("expected " + ":");
+															}
+														}
+													}
+													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+													var __start__1 = this.pos;
+													var rep = parseInt(this.parseNumber());
+													try {
+														v__22 = tink_json_Representation.get(rep);
+													} catch( _g2 ) {
+														v__22 = this.die(Std.string(haxe_Exception.caught(_g2).unwrap()),__start__1);
+													}
+													hasv__22 = true;
+													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+													var tmp;
+													if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+														this.pos += 1;
+														tmp = true;
+													} else {
+														tmp = false;
+													}
+													if(!tmp) {
+														break _hx_loop4;
+													} else {
+														continue;
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 101:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 110) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 100) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 84) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 105) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 109) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 101) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 34) {
+												while(true) {
+													var _g3 = this.source.charCodeAt(this.pos++);
+													var _hx_tmp2;
+													if(_g3 == 58 == true) {
+														break;
+													} else {
+														_hx_tmp2 = _g3 < 33;
+														if(_hx_tmp2 != true) {
+															this.die("expected " + ":");
+														}
+													}
+												}
+												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+												v__23 = new Date(parseFloat(this.parseNumber()));
+												hasv__23 = true;
+												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+												var tmp1;
+												if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+													this.pos += 1;
+													tmp1 = true;
+												} else {
+													tmp1 = false;
+												}
+												if(!tmp1) {
+													break _hx_loop4;
+												} else {
+													continue;
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 105:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 100) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 34) {
+							while(true) {
+								var _g4 = this.source.charCodeAt(this.pos++);
+								var _hx_tmp3;
+								if(_g4 == 58 == true) {
+									break;
+								} else {
+									_hx_tmp3 = _g4 < 33;
+									if(_hx_tmp3 != true) {
+										this.die("expected " + ":");
+									}
+								}
+							}
+							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+							var __start__2 = this.pos;
+							var rep1 = parseInt(this.parseNumber());
+							try {
+								v__24 = tink_json_Representation.get(rep1);
+							} catch( _g5 ) {
+								v__24 = this.die(Std.string(haxe_Exception.caught(_g5).unwrap()),__start__2);
+							}
+							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+							var tmp2;
+							if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+								this.pos += 1;
+								tmp2 = true;
+							} else {
+								tmp2 = false;
+							}
+							if(!tmp2) {
+								break _hx_loop4;
+							} else {
+								continue;
+							}
+						}
+					}
+					break;
+				case 115:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 116) {
+						cur = this.source.charCodeAt(this.pos++);
+						switch(cur) {
+						case 97:
+							cur = this.source.charCodeAt(this.pos++);
+							switch(cur) {
+							case 114:
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 116) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 84) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 105) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 109) {
+												cur = this.source.charCodeAt(this.pos++);
+												if(cur == 101) {
+													cur = this.source.charCodeAt(this.pos++);
+													if(cur == 34) {
+														while(true) {
+															var _g6 = this.source.charCodeAt(this.pos++);
+															var _hx_tmp4;
+															if(_g6 == 58 == true) {
+																break;
+															} else {
+																_hx_tmp4 = _g6 < 33;
+																if(_hx_tmp4 != true) {
+																	this.die("expected " + ":");
+																}
+															}
+														}
+														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+														v__25 = new Date(parseFloat(this.parseNumber()));
+														hasv__25 = true;
+														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+														var tmp3;
+														if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+															this.pos += 1;
+															tmp3 = true;
+														} else {
+															tmp3 = false;
+														}
+														if(!tmp3) {
+															break _hx_loop4;
+														} else {
+															continue;
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+								break;
+							case 116:
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 117) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 115) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 34) {
+											while(true) {
+												var _g7 = this.source.charCodeAt(this.pos++);
+												var _hx_tmp5;
+												if(_g7 == 58 == true) {
+													break;
+												} else {
+													_hx_tmp5 = _g7 < 33;
+													if(_hx_tmp5 != true) {
+														this.die("expected " + ":");
+													}
+												}
+											}
+											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+											v__26 = tink_json_JsonString.toString(this.parseString());
+											hasv__26 = true;
+											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+											var tmp4;
+											if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+												this.pos += 1;
+												tmp4 = true;
+											} else {
+												tmp4 = false;
+											}
+											if(!tmp4) {
+												break _hx_loop4;
+											} else {
+												continue;
+											}
+										}
+									}
+								}
+								break;
+							}
+							break;
+						case 117:
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 100) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 105) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 111) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 73) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 100) {
+												cur = this.source.charCodeAt(this.pos++);
+												if(cur == 34) {
+													while(true) {
+														var _g8 = this.source.charCodeAt(this.pos++);
+														var _hx_tmp6;
+														if(_g8 == 58 == true) {
+															break;
+														} else {
+															_hx_tmp6 = _g8 < 33;
+															if(_hx_tmp6 != true) {
+																this.die("expected " + ":");
+															}
+														}
+													}
+													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+													var __start__3 = this.pos;
+													var rep2 = parseInt(this.parseNumber());
+													try {
+														v__27 = tink_json_Representation.get(rep2);
+													} catch( _g9 ) {
+														v__27 = this.die(Std.string(haxe_Exception.caught(_g9).unwrap()),__start__3);
+													}
+													hasv__27 = true;
+													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+													var tmp5;
+													if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+														this.pos += 1;
+														tmp5 = true;
+													} else {
+														tmp5 = false;
+													}
+													if(!tmp5) {
+														break _hx_loop4;
+													} else {
+														continue;
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+							break;
+						}
+					}
+					break;
+				}
+				if(cur != 34) {
+					this.skipString();
+				}
+				while(true) {
+					var _g10 = this.source.charCodeAt(this.pos++);
+					var _hx_tmp7;
+					if(_g10 == 58 == true) {
+						break;
+					} else {
+						_hx_tmp7 = _g10 < 33;
+						if(_hx_tmp7 != true) {
+							this.die("expected " + ":");
+						}
+					}
+				}
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				this.skipValue();
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				var tmp6;
+				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+					this.pos += 1;
+					tmp6 = true;
+				} else {
+					tmp6 = false;
+				}
+				if(!tmp6) {
+					break;
+				}
+			}
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			var tmp;
+			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+				this.pos += 1;
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				tmp = true;
+			} else {
+				tmp = false;
+			}
+			if(!tmp) {
+				this.die("Expected " + "}");
+			}
+		}
+		var __missing__ = function(field) {
+			return _gthis.die("missing field \"" + field + "\"",__start__);
+		};
+		return { _22 : hasv__22 ? v__22 : __missing__("artistId"), _23 : hasv__23 ? v__23 : __missing__("endTime"), _24 : v__24, _25 : hasv__25 ? v__25 : __missing__("startTime"), _26 : hasv__26 ? v__26 : __missing__("status"), _27 : hasv__27 ? v__27 : __missing__("studioId")};
+	}
+	,parse: function(source) {
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		this.init(source);
+		var ret = this.process0();
+		var _g = 0;
+		var _g1 = this.afterParsing;
+		while(_g < _g1.length) {
+			var f = _g1[_g];
+			++_g;
+			f();
+		}
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		return ret;
+	}
+	,tryParse: function(source) {
+		var _gthis = this;
+		return tink_core_TypedError.catchExceptions(function() {
+			var ret = _gthis.parse(source);
+			while(_gthis.source.charCodeAt(_gthis.pos) < 33) _gthis.pos++;
+			if(_gthis.pos < _gthis.max) {
+				_gthis.die("Invalid data after JSON document");
+			}
+			return ret;
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser6", methodName : "tryParse"});
+	}
+	,__class__: tink_json_Parser6
+});
+var tink_json_Parser7 = function() {
+	tink_json_BasicParser.call(this);
+};
+$hxClasses["tink.json.Parser7"] = tink_json_Parser7;
+tink_json_Parser7.__name__ = "tink.json.Parser7";
+tink_json_Parser7.__super__ = tink_json_BasicParser;
+tink_json_Parser7.prototype = $extend(tink_json_BasicParser.prototype,{
+	process0: function() {
+		var _gthis = this;
+		var cur = 0;
 		var v__0 = null;
 		var hasv__0 = false;
 		var v__1 = null;
@@ -16716,17 +17740,17 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser6", methodName : "tryParse"});
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser7", methodName : "tryParse"});
 	}
-	,__class__: tink_json_Parser6
+	,__class__: tink_json_Parser7
 });
-var tink_json_Parser7 = function() {
+var tink_json_Parser8 = function() {
 	tink_json_BasicParser.call(this);
 };
-$hxClasses["tink.json.Parser7"] = tink_json_Parser7;
-tink_json_Parser7.__name__ = "tink.json.Parser7";
-tink_json_Parser7.__super__ = tink_json_BasicParser;
-tink_json_Parser7.prototype = $extend(tink_json_BasicParser.prototype,{
+$hxClasses["tink.json.Parser8"] = tink_json_Parser8;
+tink_json_Parser8.__name__ = "tink.json.Parser8";
+tink_json_Parser8.__super__ = tink_json_BasicParser;
+tink_json_Parser8.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
@@ -16882,17 +17906,17 @@ tink_json_Parser7.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser7", methodName : "tryParse"});
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser8", methodName : "tryParse"});
 	}
-	,__class__: tink_json_Parser7
+	,__class__: tink_json_Parser8
 });
-var tink_json_Parser8 = function() {
+var tink_json_Parser9 = function() {
 	tink_json_BasicParser.call(this);
 };
-$hxClasses["tink.json.Parser8"] = tink_json_Parser8;
-tink_json_Parser8.__name__ = "tink.json.Parser8";
-tink_json_Parser8.__super__ = tink_json_BasicParser;
-tink_json_Parser8.prototype = $extend(tink_json_BasicParser.prototype,{
+$hxClasses["tink.json.Parser9"] = tink_json_Parser9;
+tink_json_Parser9.__name__ = "tink.json.Parser9";
+tink_json_Parser9.__super__ = tink_json_BasicParser;
+tink_json_Parser9.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
@@ -17309,533 +18333,6 @@ tink_json_Parser8.prototype = $extend(tink_json_BasicParser.prototype,{
 				_gthis.die("Invalid data after JSON document");
 			}
 			return ret;
-		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser8", methodName : "tryParse"});
-	}
-	,__class__: tink_json_Parser8
-});
-var tink_json_Parser9 = function() {
-	tink_json_BasicParser.call(this);
-};
-$hxClasses["tink.json.Parser9"] = tink_json_Parser9;
-tink_json_Parser9.__name__ = "tink.json.Parser9";
-tink_json_Parser9.__super__ = tink_json_BasicParser;
-tink_json_Parser9.prototype = $extend(tink_json_BasicParser.prototype,{
-	process0: function() {
-		var _gthis = this;
-		var cur = 0;
-		var v_access = 0;
-		var hasv_access = false;
-		var v_id = null;
-		var v_mail = null;
-		var hasv_mail = false;
-		var v_name = null;
-		var hasv_name = false;
-		var v_profile_id = 0;
-		var hasv_profile_id = false;
-		var v_tel = null;
-		var v_user_id = 0;
-		var hasv_user_id = false;
-		var __start__ = this.pos;
-		while(true) {
-			var _g = this.source.charCodeAt(this.pos++);
-			var _hx_tmp;
-			if(_g == 123 == true) {
-				break;
-			} else {
-				_hx_tmp = _g < 33;
-				if(_hx_tmp != true) {
-					this.die("expected " + "{");
-				}
-			}
-		}
-		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-		var tmp;
-		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
-			this.pos += 1;
-			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-			tmp = true;
-		} else {
-			tmp = false;
-		}
-		if(!tmp) {
-			_hx_loop4: while(true) {
-				while(true) {
-					var _g = this.source.charCodeAt(this.pos++);
-					var _hx_tmp;
-					if(_g == 34 == true) {
-						break;
-					} else {
-						_hx_tmp = _g < 33;
-						if(_hx_tmp != true) {
-							this.die("expected " + "\"");
-						}
-					}
-				}
-				cur = this.source.charCodeAt(this.pos++);
-				switch(cur) {
-				case 97:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 99) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 99) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 101) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 115) {
-									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 115) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 34) {
-											while(true) {
-												var _g1 = this.source.charCodeAt(this.pos++);
-												var _hx_tmp1;
-												if(_g1 == 58 == true) {
-													break;
-												} else {
-													_hx_tmp1 = _g1 < 33;
-													if(_hx_tmp1 != true) {
-														this.die("expected " + ":");
-													}
-												}
-											}
-											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-											v_access = parseInt(this.parseNumber());
-											hasv_access = true;
-											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-											var tmp;
-											if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-												this.pos += 1;
-												tmp = true;
-											} else {
-												tmp = false;
-											}
-											if(!tmp) {
-												break _hx_loop4;
-											} else {
-												continue;
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-					break;
-				case 105:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 100) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 34) {
-							while(true) {
-								var _g2 = this.source.charCodeAt(this.pos++);
-								var _hx_tmp2;
-								if(_g2 == 58 == true) {
-									break;
-								} else {
-									_hx_tmp2 = _g2 < 33;
-									if(_hx_tmp2 != true) {
-										this.die("expected " + ":");
-									}
-								}
-							}
-							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-							var __start__1 = this.pos;
-							var rep = parseInt(this.parseNumber());
-							try {
-								v_id = tink_json_Representation.get(rep);
-							} catch( _g3 ) {
-								v_id = this.die(Std.string(haxe_Exception.caught(_g3).unwrap()),__start__1);
-							}
-							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-							var tmp1;
-							if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-								this.pos += 1;
-								tmp1 = true;
-							} else {
-								tmp1 = false;
-							}
-							if(!tmp1) {
-								break _hx_loop4;
-							} else {
-								continue;
-							}
-						}
-					}
-					break;
-				case 109:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 97) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 105) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 108) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 34) {
-									while(true) {
-										var _g4 = this.source.charCodeAt(this.pos++);
-										var _hx_tmp3;
-										if(_g4 == 58 == true) {
-											break;
-										} else {
-											_hx_tmp3 = _g4 < 33;
-											if(_hx_tmp3 != true) {
-												this.die("expected " + ":");
-											}
-										}
-									}
-									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-									v_mail = tink_json_JsonString.toString(this.parseString());
-									hasv_mail = true;
-									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-									var tmp2;
-									if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-										this.pos += 1;
-										tmp2 = true;
-									} else {
-										tmp2 = false;
-									}
-									if(!tmp2) {
-										break _hx_loop4;
-									} else {
-										continue;
-									}
-								}
-							}
-						}
-					}
-					break;
-				case 110:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 97) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 109) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 101) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 34) {
-									while(true) {
-										var _g5 = this.source.charCodeAt(this.pos++);
-										var _hx_tmp4;
-										if(_g5 == 58 == true) {
-											break;
-										} else {
-											_hx_tmp4 = _g5 < 33;
-											if(_hx_tmp4 != true) {
-												this.die("expected " + ":");
-											}
-										}
-									}
-									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-									v_name = tink_json_JsonString.toString(this.parseString());
-									hasv_name = true;
-									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-									var tmp3;
-									if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-										this.pos += 1;
-										tmp3 = true;
-									} else {
-										tmp3 = false;
-									}
-									if(!tmp3) {
-										break _hx_loop4;
-									} else {
-										continue;
-									}
-								}
-							}
-						}
-					}
-					break;
-				case 112:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 114) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 111) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 102) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 105) {
-									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 108) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 101) {
-											cur = this.source.charCodeAt(this.pos++);
-											if(cur == 95) {
-												cur = this.source.charCodeAt(this.pos++);
-												if(cur == 105) {
-													cur = this.source.charCodeAt(this.pos++);
-													if(cur == 100) {
-														cur = this.source.charCodeAt(this.pos++);
-														if(cur == 34) {
-															while(true) {
-																var _g6 = this.source.charCodeAt(this.pos++);
-																var _hx_tmp5;
-																if(_g6 == 58 == true) {
-																	break;
-																} else {
-																	_hx_tmp5 = _g6 < 33;
-																	if(_hx_tmp5 != true) {
-																		this.die("expected " + ":");
-																	}
-																}
-															}
-															while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-															v_profile_id = parseInt(this.parseNumber());
-															hasv_profile_id = true;
-															while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-															var tmp4;
-															if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-																this.pos += 1;
-																tmp4 = true;
-															} else {
-																tmp4 = false;
-															}
-															if(!tmp4) {
-																break _hx_loop4;
-															} else {
-																continue;
-															}
-														}
-													}
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-					break;
-				case 116:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 101) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 108) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 34) {
-								while(true) {
-									var _g7 = this.source.charCodeAt(this.pos++);
-									var _hx_tmp6;
-									if(_g7 == 58 == true) {
-										break;
-									} else {
-										_hx_tmp6 = _g7 < 33;
-										if(_hx_tmp6 != true) {
-											this.die("expected " + ":");
-										}
-									}
-								}
-								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-								var v_tel1;
-								if(this.max > this.pos + 3 && this.source.charCodeAt(this.pos) == 110 && this.source.charCodeAt(this.pos + 1) == 117 && this.source.charCodeAt(this.pos + 2) == 108 && this.source.charCodeAt(this.pos + 3) == 108) {
-									this.pos += 4;
-									while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-									v_tel1 = true;
-								} else {
-									v_tel1 = false;
-								}
-								v_tel = v_tel1 ? null : tink_json_JsonString.toString(this.parseString());
-								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-								var tmp5;
-								if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-									this.pos += 1;
-									tmp5 = true;
-								} else {
-									tmp5 = false;
-								}
-								if(!tmp5) {
-									break _hx_loop4;
-								} else {
-									continue;
-								}
-							}
-						}
-					}
-					break;
-				case 117:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 115) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 101) {
-							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 114) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 95) {
-									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 105) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 100) {
-											cur = this.source.charCodeAt(this.pos++);
-											if(cur == 34) {
-												while(true) {
-													var _g8 = this.source.charCodeAt(this.pos++);
-													var _hx_tmp7;
-													if(_g8 == 58 == true) {
-														break;
-													} else {
-														_hx_tmp7 = _g8 < 33;
-														if(_hx_tmp7 != true) {
-															this.die("expected " + ":");
-														}
-													}
-												}
-												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-												var __start__2 = this.pos;
-												var rep1 = parseInt(this.parseNumber());
-												try {
-													v_user_id = tink_json_Representation.get(rep1);
-												} catch( _g9 ) {
-													v_user_id = this.die(Std.string(haxe_Exception.caught(_g9).unwrap()),__start__2);
-												}
-												hasv_user_id = true;
-												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-												var tmp6;
-												if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-													this.pos += 1;
-													tmp6 = true;
-												} else {
-													tmp6 = false;
-												}
-												if(!tmp6) {
-													break _hx_loop4;
-												} else {
-													continue;
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-					break;
-				}
-				if(cur != 34) {
-					this.skipString();
-				}
-				while(true) {
-					var _g10 = this.source.charCodeAt(this.pos++);
-					var _hx_tmp8;
-					if(_g10 == 58 == true) {
-						break;
-					} else {
-						_hx_tmp8 = _g10 < 33;
-						if(_hx_tmp8 != true) {
-							this.die("expected " + ":");
-						}
-					}
-				}
-				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				this.skipValue();
-				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				var tmp7;
-				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-					this.pos += 1;
-					tmp7 = true;
-				} else {
-					tmp7 = false;
-				}
-				if(!tmp7) {
-					break;
-				}
-			}
-			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-			var tmp;
-			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
-				this.pos += 1;
-				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				tmp = true;
-			} else {
-				tmp = false;
-			}
-			if(!tmp) {
-				this.die("Expected " + "}");
-			}
-		}
-		var __missing__ = function(field) {
-			return _gthis.die("missing field \"" + field + "\"",__start__);
-		};
-		return { access : hasv_access ? v_access : __missing__("access"), id : v_id, mail : hasv_mail ? v_mail : __missing__("mail"), name : hasv_name ? v_name : __missing__("name"), profile_id : hasv_profile_id ? v_profile_id : __missing__("profile_id"), tel : v_tel, user_id : hasv_user_id ? v_user_id : __missing__("user_id")};
-	}
-	,parse: function(source) {
-		if(this.afterParsing.length > 0) {
-			this.afterParsing = [];
-		}
-		this.init(source);
-		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-		var ret;
-		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 91) {
-			this.pos += 1;
-			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-			ret = true;
-		} else {
-			ret = false;
-		}
-		if(!ret) {
-			this.die("Expected " + "[");
-		}
-		var __ret = [];
-		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-		var ret;
-		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
-			this.pos += 1;
-			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-			ret = true;
-		} else {
-			ret = false;
-		}
-		if(!ret) {
-			while(true) {
-				__ret.push(this.process0());
-				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				var ret;
-				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-					this.pos += 1;
-					while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-					ret = true;
-				} else {
-					ret = false;
-				}
-				if(!ret) {
-					break;
-				}
-			}
-			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-			var ret;
-			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
-				this.pos += 1;
-				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				ret = true;
-			} else {
-				ret = false;
-			}
-			if(!ret) {
-				this.die("Expected " + "]");
-			}
-		}
-		var ret = tink_pure_List.fromArray(__ret);
-		var _g = 0;
-		var _g1 = this.afterParsing;
-		while(_g < _g1.length) {
-			var f = _g1[_g];
-			++_g;
-			f();
-		}
-		if(this.afterParsing.length > 0) {
-			this.afterParsing = [];
-		}
-		return ret;
-	}
-	,tryParse: function(source) {
-		var _gthis = this;
-		return tink_core_TypedError.catchExceptions(function() {
-			var ret = _gthis.parse(source);
-			while(_gthis.source.charCodeAt(_gthis.pos) < 33) _gthis.pos++;
-			if(_gthis.pos < _gthis.max) {
-				_gthis.die("Invalid data after JSON document");
-			}
-			return ret;
 		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser9", methodName : "tryParse"});
 	}
 	,__class__: tink_json_Parser9
@@ -18136,31 +18633,30 @@ tink_json_Writer10.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._33;
+		var value1 = value._37;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"field\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._38;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
 		this.buf += "\"id\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._34;
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._39;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"mail\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._35;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"pass\":";
+		this.buf += "\"value\":";
 		var s = JSON.stringify(value1);
 		this.buf += s;
 		this.buf += String.fromCodePoint(125);
@@ -18182,15 +18678,16 @@ tink_json_Writer11.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._36;
+		var value1 = value._40;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
 		this.buf += "\"id\":";
-		this.buf += value1 == null ? "null" : "" + value1;
-		var value1 = value._37;
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._41;
 		if(__first) {
 			__first = false;
 		} else {
@@ -18218,7 +18715,7 @@ tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._19;
+		var value1 = value._42;
 		if(__first) {
 			__first = false;
 		} else {
@@ -18227,7 +18724,16 @@ tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
 		this.buf += "\"id\":";
 		var s = JSON.stringify(value1);
 		this.buf += s;
-		var value1 = value._20;
+		var value1 = value._43;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"mail\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._44;
 		if(__first) {
 			__first = false;
 		} else {
@@ -18244,6 +18750,79 @@ tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
 		return this.buf.toString();
 	}
 	,__class__: tink_json_Writer12
+});
+var tink_json_Writer13 = function() {
+	tink_json_BasicWriter.call(this);
+};
+$hxClasses["tink.json.Writer13"] = tink_json_Writer13;
+tink_json_Writer13.__name__ = "tink.json.Writer13";
+tink_json_Writer13.__super__ = tink_json_BasicWriter;
+tink_json_Writer13.prototype = $extend(tink_json_BasicWriter.prototype,{
+	process0: function(value) {
+		var __first = true;
+		this.buf += String.fromCodePoint(123);
+		var value1 = value._45;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"id\":";
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._46;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"pass\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		this.buf += String.fromCodePoint(125);
+	}
+	,write: function(value) {
+		this.init();
+		this.process0(value);
+		return this.buf.toString();
+	}
+	,__class__: tink_json_Writer13
+});
+var tink_json_Writer14 = function() {
+	tink_json_BasicWriter.call(this);
+};
+$hxClasses["tink.json.Writer14"] = tink_json_Writer14;
+tink_json_Writer14.__name__ = "tink.json.Writer14";
+tink_json_Writer14.__super__ = tink_json_BasicWriter;
+tink_json_Writer14.prototype = $extend(tink_json_BasicWriter.prototype,{
+	process0: function(value) {
+		var __first = true;
+		this.buf += String.fromCodePoint(123);
+		var value1 = value._28;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"id\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._29;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"pass\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		this.buf += String.fromCodePoint(125);
+	}
+	,write: function(value) {
+		this.init();
+		this.process0(value);
+		return this.buf.toString();
+	}
+	,__class__: tink_json_Writer14
 });
 var tink_json_Writer2 = function() {
 	tink_json_BasicWriter.call(this);
@@ -18633,38 +19212,57 @@ tink_json_Writer6.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._21;
+		var value1 = value.end;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"id\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._22;
+		this.buf += "\"end\":";
+		var v = value1.getTime();
+		this.buf += v == null ? "null" : "" + v;
+		var value1 = value.start;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"mail\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._23;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
+		this.buf += "\"start\":";
+		var v = value1.getTime();
+		this.buf += v == null ? "null" : "" + v;
+		var _g = value.available;
+		if(_g != null) {
+			var value = _g;
+			if(__first) {
+				__first = false;
+			} else {
+				this.buf += String.fromCodePoint(44);
+			}
+			this.buf += "\"available\":";
+			if(value == null) {
+				this.buf += "null";
+			} else {
+				this.buf += value ? "true" : "false";
+			}
 		}
-		this.buf += "\"pass\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
 		this.buf += String.fromCodePoint(125);
 	}
 	,write: function(value) {
 		this.init();
-		this.process0(value);
+		this.buf += String.fromCodePoint(91);
+		var first = true;
+		var _g = 0;
+		while(_g < value.length) {
+			var value1 = value[_g];
+			++_g;
+			if(first) {
+				first = false;
+			} else {
+				this.buf += String.fromCodePoint(44);
+			}
+			this.process0(value1);
+		}
+		this.buf += String.fromCodePoint(93);
 		return this.buf.toString();
 	}
 	,__class__: tink_json_Writer6
@@ -18679,37 +19277,52 @@ tink_json_Writer7.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._25;
+		var value1 = value.artistId;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"name\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._27;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"user_id\":";
+		this.buf += "\"artistId\":";
 		var value2 = tink_json_Representation.get(value1);
 		this.buf += value2 == null ? "null" : "" + value2;
-		var _g = value._24;
-		if(_g != null) {
-			var value1 = _g;
-			if(__first) {
-				__first = false;
-			} else {
-				this.buf += String.fromCodePoint(44);
-			}
-			this.buf += "\"id\":";
-			var value2 = tink_json_Representation.get(value1);
-			this.buf += value2 == null ? "null" : "" + value2;
+		var value1 = value.endTime;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
 		}
-		var _g = value._26;
+		this.buf += "\"endTime\":";
+		var v = value1.getTime();
+		this.buf += v == null ? "null" : "" + v;
+		var value1 = value.startTime;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"startTime\":";
+		var v = value1.getTime();
+		this.buf += v == null ? "null" : "" + v;
+		var value1 = value.status;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"status\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value.studioId;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"studioId\":";
+		var value2 = tink_json_Representation.get(value1);
+		this.buf += value2 == null ? "null" : "" + value2;
+		var _g = value.id;
 		if(_g != null) {
 			var value = _g;
 			if(__first) {
@@ -18717,13 +19330,9 @@ tink_json_Writer7.prototype = $extend(tink_json_BasicWriter.prototype,{
 			} else {
 				this.buf += String.fromCodePoint(44);
 			}
-			this.buf += "\"tel\":";
-			if(value == null) {
-				this.buf += "null";
-			} else {
-				var s = JSON.stringify(value);
-				this.buf += s;
-			}
+			this.buf += "\"id\":";
+			var value1 = tink_json_Representation.get(value);
+			this.buf += value1 == null ? "null" : "" + value1;
 		}
 		this.buf += String.fromCodePoint(125);
 	}
@@ -18744,30 +19353,31 @@ tink_json_Writer8.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._28;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"field\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._29;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"id\":";
-		this.buf += value1 == null ? "null" : "" + value1;
 		var value1 = value._30;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"value\":";
+		this.buf += "\"id\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._31;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"mail\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._32;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"pass\":";
 		var s = JSON.stringify(value1);
 		this.buf += s;
 		this.buf += String.fromCodePoint(125);
@@ -18789,24 +19399,52 @@ tink_json_Writer9.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._31;
+		var value1 = value._34;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"id\":";
+		this.buf += "\"name\":";
 		var s = JSON.stringify(value1);
 		this.buf += s;
-		var value1 = value._32;
+		var value1 = value._36;
 		if(__first) {
 			__first = false;
 		} else {
 			this.buf += String.fromCodePoint(44);
 		}
-		this.buf += "\"pass\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
+		this.buf += "\"user_id\":";
+		var value2 = tink_json_Representation.get(value1);
+		this.buf += value2 == null ? "null" : "" + value2;
+		var _g = value._33;
+		if(_g != null) {
+			var value1 = _g;
+			if(__first) {
+				__first = false;
+			} else {
+				this.buf += String.fromCodePoint(44);
+			}
+			this.buf += "\"id\":";
+			var value2 = tink_json_Representation.get(value1);
+			this.buf += value2 == null ? "null" : "" + value2;
+		}
+		var _g = value._35;
+		if(_g != null) {
+			var value = _g;
+			if(__first) {
+				__first = false;
+			} else {
+				this.buf += String.fromCodePoint(44);
+			}
+			this.buf += "\"tel\":";
+			if(value == null) {
+				this.buf += "null";
+			} else {
+				var s = JSON.stringify(value);
+				this.buf += s;
+			}
+		}
 		this.buf += String.fromCodePoint(125);
 	}
 	,write: function(value) {
@@ -19865,13 +20503,43 @@ tink_querystring_Parser5.prototype = $extend(tink_querystring_ParserBase.prototy
 	}
 	,process0: function(name,field) {
 		var tree = tink_querystring_FieldTools.getSub(field);
+		var field = tree.h["artistId"];
+		var __o = this.attempt("artistId",tink_Stringly.parseInt(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
+		var field = tree.h["date"];
+		var __o1 = this.attempt("date",tink_Stringly.parseDate(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
+		var field = tree.h["studioId"];
+		var __o2 = { _19 : __o, _20 : __o1, _21 : this.attempt("studioId",tink_Stringly.parseInt(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))))};
+		return __o2;
+	}
+	,__class__: tink_querystring_Parser5
+});
+var tink_querystring_Parser6 = function(onError,pos) {
+	tink_querystring_ParserBase.call(this,onError,pos);
+};
+$hxClasses["tink.querystring.Parser6"] = tink_querystring_Parser6;
+tink_querystring_Parser6.__name__ = "tink.querystring.Parser6";
+tink_querystring_Parser6.__super__ = tink_querystring_ParserBase;
+tink_querystring_Parser6.prototype = $extend(tink_querystring_ParserBase.prototype,{
+	getName: function(p) {
+		return p.name;
+	}
+	,getValue: function(p) {
+		return p.value;
+	}
+	,parse: function(input) {
+		this.init(input,$bind(this,this.getName),$bind(this,this.getValue));
+		var field = tink_querystring_Field.Sub(this.root);
+		return this.process0("",field);
+	}
+	,process0: function(name,field) {
+		var tree = tink_querystring_FieldTools.getSub(field);
 		var field = tree.h["id"];
 		var __o = tink_web_forms_FormField.toString(tink_querystring_FieldTools.getValue(field));
 		var field = tree.h["pass"];
 		var __o1 = { _0 : __o, _1 : tink_web_forms_FormField.toString(tink_querystring_FieldTools.getValue(field))};
 		return __o1;
 	}
-	,__class__: tink_querystring_Parser5
+	,__class__: tink_querystring_Parser6
 });
 var tink_s2d_Geometry = $hxEnums["tink.s2d.Geometry"] = { __ename__:"tink.s2d.Geometry",__constructs__:null
 	,Point: ($_=function(v) { return {_hx_index:0,v:v,__enum__:"tink.s2d.Geometry",toString:$estr}; },$_._hx_name="Point",$_.__params__ = ["v"],$_)
@@ -21689,7 +22357,7 @@ var tink_sql_Table4 = function(cnx,tableName,alias) {
 	var inlobj_type3 = tink_sql_DataType.DBool(null);
 	var inlobj_type4 = tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null);
 	var inlobj_type5 = tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null);
-	tink_sql_TableSource.call(this,cnx,name,alias,{ dayOfWeek : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"dayOfWeek",tink_sql_expr_ExprTyper.typeColumn(inlobj_type))), endMinute : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"endMinute",tink_sql_expr_ExprTyper.typeColumn(inlobj_type1))), id : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"id",tink_sql_expr_ExprTyper.typeColumn(inlobj_type2))), isStudio : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"isStudio",tink_sql_expr_ExprTyper.typeColumn(inlobj_type3))), ownerId : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"ownerId",tink_sql_expr_ExprTyper.typeColumn(inlobj_type4))), startMinute : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"startMinute",tink_sql_expr_ExprTyper.typeColumn(inlobj_type5)))},tink_sql_Table4.makeInfo(name,alias));
+	tink_sql_TableSource.call(this,cnx,name,alias,{ dayOfWeek : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"dayOfWeek",tink_sql_expr_ExprTyper.typeColumn(inlobj_type))), endMin : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"endMin",tink_sql_expr_ExprTyper.typeColumn(inlobj_type1))), id : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"id",tink_sql_expr_ExprTyper.typeColumn(inlobj_type2))), isStudio : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"isStudio",tink_sql_expr_ExprTyper.typeColumn(inlobj_type3))), ownerId : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"ownerId",tink_sql_expr_ExprTyper.typeColumn(inlobj_type4))), startMin : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"startMin",tink_sql_expr_ExprTyper.typeColumn(inlobj_type5)))},tink_sql_Table4.makeInfo(name,alias));
 };
 $hxClasses["tink.sql.Table4"] = tink_sql_Table4;
 tink_sql_Table4.__name__ = "tink.sql.Table4";
@@ -21706,7 +22374,7 @@ var tink_sql_Table5 = function(cnx,tableName,alias) {
 	var inlobj_type1 = tink_sql_DataType.DDateTime(null);
 	var inlobj_type2 = tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null);
 	var inlobj_type3 = tink_sql_DataType.DDateTime(null);
-	var inlobj_type4 = tink_sql_DataType.DString(32,null);
+	var inlobj_type4 = tink_sql_DataType.DString(255,null);
 	var inlobj_type5 = tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,false,null);
 	tink_sql_TableSource.call(this,cnx,name,alias,{ artistId : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"artistId",tink_sql_expr_ExprTyper.typeColumn(inlobj_type))), endTime : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"endTime",tink_sql_expr_ExprTyper.typeColumn(inlobj_type1))), id : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"id",tink_sql_expr_ExprTyper.typeColumn(inlobj_type2))), startTime : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"startTime",tink_sql_expr_ExprTyper.typeColumn(inlobj_type3))), status : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"status",tink_sql_expr_ExprTyper.typeColumn(inlobj_type4))), studioId : tink_sql_Expr.ofData(tink_sql_ExprData.EField(alias,"studioId",tink_sql_expr_ExprTyper.typeColumn(inlobj_type5)))},tink_sql_Table5.makeInfo(name,alias));
 };
@@ -28604,7 +29272,7 @@ tink_web_proxy_Remote0.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		return new tink_web_proxy_Remote1(this.client,tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["autho"], query : [], headers : [].concat([])}));
 	}
 	,otto: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer12().write({ _19 : body.id, _20 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer14().write({ _28 : body.id, _29 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["otto"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(new tink_http_IncomingResponse(header,body))));
 		});
@@ -28626,11 +29294,11 @@ tink_web_proxy_Remote1.__super__ = tink_web_proxy_RemoteBase;
 tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 	setup: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["setup"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser7(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["setup"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser8(),$bind($_,$_.tryParse))));
 	}
 	,allUsers: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allUsers"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser8(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allUsers"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser9(),$bind($_,$_.tryParse))));
 	}
 	,loginPage: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
@@ -28639,7 +29307,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,recUser: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer6().write({ _21 : body.id, _22 : body.mail, _23 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer8().write({ _30 : body.id, _31 : body.mail, _32 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recUser"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -28652,18 +29320,18 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 	}
 	,allUsersProfile: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allUsersProfile"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser9(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allUsersProfile"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser10(),$bind($_,$_.tryParse))));
 	}
 	,allProfile: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allProfile"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser10(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["allProfile"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser11(),$bind($_,$_.tryParse))));
 	}
 	,profile: function(id) {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["profile",tink_url_Portion.ofString(id == null ? "null" : "" + id)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser11(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["profile",tink_url_Portion.ofString(id == null ? "null" : "" + id)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser12(),$bind($_,$_.tryParse))));
 	}
 	,recProfile: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer7().write({ _24 : body.id, _25 : body.name, _26 : body.tel, _27 : body.user_id})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer9().write({ _33 : body.id, _34 : body.name, _35 : body.tel, _36 : body.user_id})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recProfile"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -28699,7 +29367,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,upatche: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer8().write({ _28 : body.field, _29 : body.id, _30 : body.value})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer10().write({ _37 : body.field, _38 : body.id, _39 : body.value})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["update"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"PATCH",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -28711,13 +29379,13 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,otto: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer9().write({ _31 : body.id, _32 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer11().write({ _40 : body.id, _41 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["otto"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(new tink_http_IncomingResponse(header,body))));
 		});
 	}
 	,signup: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer10().write({ _33 : body.id, _34 : body.mail, _35 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer12().write({ _42 : body.id, _43 : body.mail, _44 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["signup"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -28736,14 +29404,14 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 	}
 	,connectedUser: function() {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["connectedUser"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser12(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["connectedUser"], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser13(),$bind($_,$_.tryParse))));
 	}
 	,recup: function(mail) {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
-		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recup",tink_url_Portion.ofString(mail)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser7(),$bind($_,$_.tryParse))));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recup",tink_url_Portion.ofString(mail)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser8(),$bind($_,$_.tryParse))));
 	}
 	,restore: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer11().write({ _36 : body.id, _37 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer13().write({ _45 : body.id, _46 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["restore"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29069,6 +29737,16 @@ tink_web_routing_Router0.prototype = {
 				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
 			}
 			break;
+		case "booking":
+			if(_g3) {
+				return this.booking(ctx,1);
+			} else if(_g == "GET") {
+				return this.home(ctx);
+			} else {
+				var this1 = ctx.request.header.url;
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
+			}
+			break;
 		case "logout":
 			if(_g == "GET") {
 				if(_g3) {
@@ -29135,6 +29813,23 @@ tink_web_routing_Router0.prototype = {
 				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
 			}
 			break;
+		case "setup":
+			if(_g == "GET") {
+				if(_g3) {
+					if(_g4 == false) {
+						return this.setup(ctx);
+					} else {
+						var this1 = ctx.request.header.url;
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
+					}
+				} else {
+					return this.home(ctx);
+				}
+			} else {
+				var this1 = ctx.request.header.url;
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
+			}
+			break;
 		default:
 			if(_g == "GET") {
 				if(_g3 == false) {
@@ -29155,9 +29850,23 @@ tink_web_routing_Router0.prototype = {
 			return new tink_web_routing_Router1(__target__).route(ctx1);
 		});
 	}
+	,booking: function(ctx,__depth__) {
+		var ctx1 = ctx.sub(__depth__);
+		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(this.target.booking))),function(__target__) {
+			return new tink_web_routing_Router2(__target__).route(ctx1);
+		});
+	}
 	,home: function(ctx) {
 		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(this.target.home()))),function(v) {
 			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.ofUrl(v))));
+		});
+	}
+	,setup: function(ctx) {
+		return tink_core_Promise.next(this.target.setup(),function(__data__) {
+			if(ctx.accepts("application/json")) {
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer0().write(__data__),[]))));
+			}
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/app/Root.hx", lineNumber : 76, className : "tink.web.routing.Router0", methodName : "setup"}))));
 		});
 	}
 	,notFound: function(ctx,err) {
@@ -29200,12 +29909,12 @@ tink_web_routing_Router0.prototype = {
 		switch(_g) {
 		case "application/json":
 			tmp = tink_core_Promise.next(ctx.allRaw(),function(b) {
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_json_Parser6().tryParse(b.toString())));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_json_Parser7().tryParse(b.toString())));
 			});
 			break;
 		case "application/x-www-form-urlencoded":case "multipart/form-data":
 			tmp = tink_core_Promise.next(ctx.parse(),function(pairs) {
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser5(null,{ fileName : "src/app/Root.hx", lineNumber : 98, className : "tink.web.routing.Router0", methodName : "otto"}).tryParse(tink_querystring_Pairs.ofIterable(pairs))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser6(null,{ fileName : "src/app/Root.hx", lineNumber : 106, className : "tink.web.routing.Router0", methodName : "otto"}).tryParse(tink_querystring_Pairs.ofIterable(pairs))));
 			});
 			break;
 		default:
@@ -29842,6 +30551,104 @@ tink_web_routing_Router1.prototype = {
 	}
 	,__class__: tink_web_routing_Router1
 };
+var tink_web_routing_Router2 = function(target) {
+	this.target = target;
+};
+$hxClasses["tink.web.routing.Router2"] = tink_web_routing_Router2;
+tink_web_routing_Router2.__name__ = "tink.web.routing.Router2";
+tink_web_routing_Router2.prototype = {
+	target: null
+	,route: function(ctx) {
+		var l = ctx.parts.length - ctx.depth;
+		var _g = ctx.request.header.method;
+		var _g1 = ctx.part(0);
+		var _g2 = l > 0;
+		var _g3 = l > 1;
+		switch(_g) {
+		case "GET":
+			if(_g1 == "slots") {
+				if(_g2 == true) {
+					if(_g3 == false) {
+						return this.getSlots(ctx);
+					} else {
+						var this1 = ctx.request.header.url;
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+					}
+				} else {
+					var this1 = ctx.request.header.url;
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+				}
+			} else {
+				var this1 = ctx.request.header.url;
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+			}
+			break;
+		case "POST":
+			if(_g1 == "confirm") {
+				if(_g2 == true) {
+					if(_g3 == false) {
+						return this.confirm(ctx);
+					} else {
+						var this1 = ctx.request.header.url;
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+					}
+				} else {
+					var this1 = ctx.request.header.url;
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+				}
+			} else {
+				var this1 = ctx.request.header.url;
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+			}
+			break;
+		default:
+			var this1 = ctx.request.header.url;
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+		}
+	}
+	,getSlots: function(ctx) {
+		var _gthis = this;
+		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser5(null,{ fileName : "src/routes/BookingRoute.hx", lineNumber : 14, className : "tink.web.routing.Router2", methodName : "getSlots"}).tryParse(new tink_url__$Query_QueryStringParser(ctx.request.header.url.query,"&","=",0)))),function(__query__) {
+			var query = { artistId : __query__._19, date : __query__._20, studioId : __query__._21};
+			return tink_core_Promise.next(_gthis.target.getSlots(query),function(__data__) {
+				if(ctx.accepts("application/json")) {
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer6().write(__data__),[]))));
+				}
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/routes/BookingRoute.hx", lineNumber : 14, className : "tink.web.routing.Router2", methodName : "getSlots"}))));
+			});
+		});
+	}
+	,confirm: function(ctx) {
+		var _gthis = this;
+		var _g;
+		var _g1 = ctx.request.header.contentType();
+		if(_g1._hx_index == 0) {
+			var _g2 = _g1.data;
+			_g = "" + _g2.type + "/" + _g2.subtype;
+		} else {
+			_g = "application/json";
+		}
+		var tmp;
+		if(_g == "application/json") {
+			tmp = tink_core_Promise.next(ctx.allRaw(),function(b) {
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_json_Parser6().tryParse(b.toString())));
+			});
+		} else {
+			var invalid = _g;
+			tmp = new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(406,"Cannot process Content-Type " + invalid,{ fileName : "tink/web/macros/Routing.hx", lineNumber : 672, className : "tink.web.routing.Router2", methodName : "confirm"}))));
+		}
+		return tink_core_Promise.next(tmp,function(__body__) {
+			var body = { artistId : __body__._22, endTime : __body__._23, id : __body__._24, startTime : __body__._25, status : __body__._26, studioId : __body__._27};
+			return tink_core_Promise.next(_gthis.target.confirm(body),function(__data__) {
+				if(ctx.accepts("application/json")) {
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer7().write(__data__),[]))));
+				}
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/routes/BookingRoute.hx", lineNumber : 20, className : "tink.web.routing.Router2", methodName : "confirm"}))));
+			});
+		});
+	}
+	,__class__: tink_web_routing_Router2
+};
 var views_Layout = function() {
 	this.footer = views_Footer.render();
 	this.header = views_Header.render();
@@ -30316,19 +31123,19 @@ tink_sql_Table1.COLUMNS = [{ name : "id", nullable : true, type : tink_sql_DataT
 tink_sql_Table1.KEYS = [tink_sql_Key.Primary(["id"])];
 tink_sql_Table1.INFO = new tink_sql_TableStaticInfo(tink_sql_Table1.COLUMNS,tink_sql_Table1.KEYS);
 tink_sql_Table2.COLUMN_NAMES = ["bio","id","name"];
-tink_sql_Table2.COLUMNS = [{ name : "bio", nullable : false, type : tink_sql_DataType.DText(tink_sql_TextSize.Default,null), writable : true},{ name : "id", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "name", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true}];
+tink_sql_Table2.COLUMNS = [{ name : "bio", nullable : false, type : tink_sql_DataType.DText(tink_sql_TextSize.Default,null), writable : true},{ name : "id", nullable : true, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "name", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true}];
 tink_sql_Table2.KEYS = [tink_sql_Key.Primary(["id"])];
 tink_sql_Table2.INFO = new tink_sql_TableStaticInfo(tink_sql_Table2.COLUMNS,tink_sql_Table2.KEYS);
 tink_sql_Table3.COLUMN_NAMES = ["address","id","name"];
-tink_sql_Table3.COLUMNS = [{ name : "address", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true},{ name : "id", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "name", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true}];
+tink_sql_Table3.COLUMNS = [{ name : "address", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true},{ name : "id", nullable : true, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "name", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true}];
 tink_sql_Table3.KEYS = [tink_sql_Key.Primary(["id"])];
 tink_sql_Table3.INFO = new tink_sql_TableStaticInfo(tink_sql_Table3.COLUMNS,tink_sql_Table3.KEYS);
-tink_sql_Table4.COLUMN_NAMES = ["dayOfWeek","endMinute","id","isStudio","ownerId","startMinute"];
-tink_sql_Table4.COLUMNS = [{ name : "dayOfWeek", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "endMinute", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "id", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "isStudio", nullable : false, type : tink_sql_DataType.DBool(null), writable : true},{ name : "ownerId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "startMinute", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true}];
+tink_sql_Table4.COLUMN_NAMES = ["dayOfWeek","endMin","id","isStudio","ownerId","startMin"];
+tink_sql_Table4.COLUMNS = [{ name : "dayOfWeek", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "endMin", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "id", nullable : true, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "isStudio", nullable : false, type : tink_sql_DataType.DBool(null), writable : true},{ name : "ownerId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true},{ name : "startMin", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,true,false,null), writable : true}];
 tink_sql_Table4.KEYS = [tink_sql_Key.Primary(["id"])];
 tink_sql_Table4.INFO = new tink_sql_TableStaticInfo(tink_sql_Table4.COLUMNS,tink_sql_Table4.KEYS);
 tink_sql_Table5.COLUMN_NAMES = ["artistId","endTime","id","startTime","status","studioId"];
-tink_sql_Table5.COLUMNS = [{ name : "artistId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,false,null), writable : true},{ name : "endTime", nullable : false, type : tink_sql_DataType.DDateTime(null), writable : true},{ name : "id", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "startTime", nullable : false, type : tink_sql_DataType.DDateTime(null), writable : true},{ name : "status", nullable : false, type : tink_sql_DataType.DString(32,null), writable : true},{ name : "studioId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,false,null), writable : true}];
+tink_sql_Table5.COLUMNS = [{ name : "artistId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,false,null), writable : true},{ name : "endTime", nullable : false, type : tink_sql_DataType.DDateTime(null), writable : true},{ name : "id", nullable : true, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,true,null), writable : true},{ name : "startTime", nullable : false, type : tink_sql_DataType.DDateTime(null), writable : true},{ name : "status", nullable : false, type : tink_sql_DataType.DString(255,null), writable : true},{ name : "studioId", nullable : false, type : tink_sql_DataType.DInt(tink_sql_IntSize.Default,false,false,null), writable : true}];
 tink_sql_Table5.KEYS = [tink_sql_Key.Primary(["id"])];
 tink_sql_Table5.INFO = new tink_sql_TableStaticInfo(tink_sql_Table5.COLUMNS,tink_sql_Table5.KEYS);
 tink_sql_Transaction0.INFO = (function($this) {

@@ -1,5 +1,5 @@
 class BookingCalendar extends coconut.ui.View {
-    
+
     @:attr var slots:Array<Slot>;
     
     function render() 
@@ -12,5 +12,5 @@ class BookingCalendar extends coconut.ui.View {
                 </for>
             </div>
         ;
-    }
+    
 }

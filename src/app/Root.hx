@@ -38,7 +38,7 @@ using tink.io.Source;
 
 import cross.ICrossRoot;
 
-
+import routes.BookingRoute;
 class Root implements ICrossRoot {
 
 	var nav = [];
@@ -61,12 +61,20 @@ class Root implements ICrossRoot {
 
     @:sub
     public var autho:IAuthRoute =  new auth.AuthRoute();
+
+    @:sub
+    public var booking:BookingRoute= new BookingRoute(new apis.BookingService(Lite.connect()));
 	
 	@:get("/")
 	public function home():Url{
 		//trace( "hop");
 		//return ("http://postite./com":Url);
 		return ("/eye":Url);
+	}
+
+	@:get('/setup')
+	public function setup():Promise<MSG>{
+		return apis.Setup.initTables(Lite.connect());
 	}
 
 
