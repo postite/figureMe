@@ -1,0 +1,8 @@
+.DS_Store
+*.swp
+build/
+bin/
+export/
+node_modules/
+.idea/
+.vscode/
