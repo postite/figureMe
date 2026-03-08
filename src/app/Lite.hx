@@ -26,7 +26,7 @@ interface Def extends tink.sql.DatabaseDefinition {
 
 #if server
 typedef Db = tink.sql.Database<Def>;
-#end
+
 
 class Lite{
 
@@ -54,6 +54,6 @@ class Lite{
 
 }
 
-
+#end
 
 

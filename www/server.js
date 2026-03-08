@@ -700,11 +700,133 @@ $hxClasses["apis.BookingService"] = apis_BookingService;
 apis_BookingService.__name__ = "apis.BookingService";
 apis_BookingService.prototype = {
 	db: null
+	,setupTest: function() {
+		var _gthis = this;
+		return tink_core_Promise.next(tink_core_Promise.next(tink_core_Promise.next(this.db.Artist.insertOne({ name : "Jean", bio : "Peintre"}),function(aId) {
+			return _gthis.db.Studio.insertOne({ name : "Atelier A", address : "Paris"});
+		}),function(_) {
+			return tink_core_Promise.inParallel([_gthis.db.Availability.insertOne({ ownerId : 1, isStudio : false, dayOfWeek : 0, startMin : 480, endMin : 1200}),_gthis.db.Availability.insertOne({ ownerId : 1, isStudio : true, dayOfWeek : 0, startMin : 600, endMin : 1080})]);
+		}),function(_) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(null)));
+		});
+	}
 	,getValidSlots: function(artistId,studioId,date) {
 		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success([])));
 	}
-	,createBooking: function(booking) {
-		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(booking)));
+	,createBooking: function(artistId,studioId,start,end) {
+		return tink_core_Promise.next(this.db.Booking.insertOne({ artistId : artistId, studioId : studioId, startTime : start, endTime : end, status : "confirmed"}),function(_) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(null)));
+		});
+	}
+	,getSlots: function(artistId,studioId,date) {
+		var _gthis = this;
+		var day = date.getDay();
+		haxe_Log.trace("Date: " + Std.string(date),{ fileName : "src/apis/BookingService.hx", lineNumber : 66, className : "apis.BookingService", methodName : "getSlots"});
+		haxe_Log.trace("Recherche pour le jour : " + date.getDay() + " (0=Dim, 1=Lun...)",{ fileName : "src/apis/BookingService.hx", lineNumber : 67, className : "apis.BookingService", methodName : "getSlots"});
+		haxe_Log.trace("Artiste: " + artistId + ", Studio: " + studioId,{ fileName : "src/apis/BookingService.hx", lineNumber : 68, className : "apis.BookingService", methodName : "getSlots"});
+		return tink_core_Promise.next(this.db.Availability._where(function(a) {
+			return tink_sql_Expr.and(tink_sql_expr_Field.eqFloat(a.dayOfWeek,day),tink_sql_Expr.or(tink_sql_Expr.and(tink_sql_expr_Field.eqFloat(a.ownerId,artistId),tink_sql_expr_Field.eqBool(a.isStudio,false)),tink_sql_Expr.and(tink_sql_expr_Field.eqFloat(a.ownerId,studioId),tink_sql_expr_Field.eqBool(a.isStudio,true))));
+		}).all(),function(availabilities) {
+			var _g = [];
+			var _g1 = 0;
+			while(_g1 < availabilities.length) {
+				var v = availabilities[_g1];
+				++_g1;
+				if(!v.isStudio) {
+					_g.push(v);
+				}
+			}
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < availabilities.length) {
+				var v = availabilities[_g2];
+				++_g2;
+				if(v.isStudio) {
+					_g1.push(v);
+				}
+			}
+			var commonMinutes = _gthis.intersectMany(_g,_g1);
+			return tink_core_Promise.next(_gthis.db.Booking._where(function(b) {
+				return tink_sql_Expr.or(tink_sql_expr_Field.eqFloat(b.artistId,artistId),tink_sql_expr_Field.eqFloat(b.studioId,studioId));
+			}).all(),function(bookings) {
+				var finalPlages = _gthis.subtractBookings(commonMinutes,bookings,date);
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(_gthis.convertToSlots(finalPlages,date))));
+			});
+		});
+	}
+	,intersect: function(startA,endA,startB,endB) {
+		var start = Math.max(startA,startB);
+		var end = Math.min(endA,endB);
+		if(start < end) {
+			return { s : start, e : end};
+		} else {
+			return null;
+		}
+	}
+	,intersectMany: function(artists,studios) {
+		var result = [];
+		var _g = 0;
+		while(_g < artists.length) {
+			var a = artists[_g];
+			++_g;
+			var _g1 = 0;
+			while(_g1 < studios.length) {
+				var s = studios[_g1];
+				++_g1;
+				var start = Math.max(a.startMin,s.startMin) | 0;
+				var end = Math.min(a.endMin,s.endMin) | 0;
+				if(start < end) {
+					result.push({ s : start, e : end});
+				}
+			}
+		}
+		return result;
+	}
+	,subtractBookings: function(ranges,bookings,date) {
+		var result = ranges.slice();
+		var _g = 0;
+		while(_g < bookings.length) {
+			var b = bookings[_g];
+			++_g;
+			var bStart = b.startTime.getHours() * 60 + b.startTime.getMinutes();
+			var bEnd = b.endTime.getHours() * 60 + b.endTime.getMinutes();
+			var nextResult = [];
+			var _g1 = 0;
+			while(_g1 < result.length) {
+				var r = result[_g1];
+				++_g1;
+				if(bStart >= r.e || bEnd <= r.s) {
+					nextResult.push(r);
+				} else {
+					if(bStart > r.s) {
+						nextResult.push({ s : r.s, e : bStart});
+					}
+					if(bEnd < r.e) {
+						nextResult.push({ s : bEnd, e : r.e});
+					}
+				}
+			}
+			result = nextResult;
+		}
+		return result;
+	}
+	,convertToSlots: function(ranges,date) {
+		var result = new Array(ranges.length);
+		var _g = 0;
+		var _g1 = ranges.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var r = ranges[i];
+			var start = this.setTime(date,r.s);
+			var end = this.setTime(date,r.e);
+			result[i] = { start : start, end : end};
+		}
+		return result;
+	}
+	,setTime: function(base,totalMinutes) {
+		var h = totalMinutes / 60 | 0;
+		var m = totalMinutes % 60;
+		return new Date(base.getFullYear(),base.getMonth(),base.getDate(),h,m,0);
 	}
 	,__class__: apis_BookingService
 };
@@ -887,6 +1009,7 @@ cross_ICrossRoot.__name__ = "cross.ICrossRoot";
 cross_ICrossRoot.__isInterface__ = true;
 cross_ICrossRoot.prototype = {
 	autho: null
+	,booking: null
 	,otto: null
 	,logout: null
 	,__class__: cross_ICrossRoot
@@ -895,7 +1018,7 @@ var app_Root = function() {
 	this.booking = new routes_BookingRoute(new apis_BookingService(app_Lite.connect()));
 	this.autho = new auth_AuthRoute();
 	this.nav = [];
-	haxe_Log.trace("hello",{ fileName : "src/app/Root.hx", lineNumber : 47, className : "app.Root", methodName : "new"});
+	haxe_Log.trace("hello",{ fileName : "src/app/Root.hx", lineNumber : 37, className : "app.Root", methodName : "new"});
 	poscope_wire_Actor.set_defaultLayout(new views_Layout());
 	poscope_wire_Actor.set_defaultHead(new views_Head());
 	poscope_wire_Actor.defaultLayout.footer = views_Footer.render();
@@ -907,13 +1030,13 @@ app_Root.__interfaces__ = [cross_ICrossRoot];
 app_Root.prototype = {
 	nav: null
 	,autho: null
-	,booking: null
 	,home: function() {
-		return tink_Url.fromString("/eye");
+		return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(poscope_wire_Actor.addAction(poscope_wire_Actor.withLayout(views_Home.render("op")),poscope_wire_ActionCommand.toString(command_AppCommand),{ landing : ".cocobox"}).render())));
 	}
 	,setup: function() {
 		return apis_Setup.initTables(app_Lite.connect());
 	}
+	,booking: null
 	,notFound: function(err) {
 		return poscope_wire_Actor.withLayout(views_Error.render(err)).render();
 	}
@@ -927,7 +1050,7 @@ app_Root.prototype = {
 };
 var app_MeHtml = {};
 app_MeHtml._new = function(s) {
-	haxe_Log.trace("Mehtml",{ fileName : "src/app/Root.hx", lineNumber : 127, className : "app._Root.MeHtml_Impl_", methodName : "_new"});
+	haxe_Log.trace("Mehtml",{ fileName : "src/app/Root.hx", lineNumber : 115, className : "app._Root.MeHtml_Impl_", methodName : "_new"});
 	return s;
 };
 app_MeHtml.toHtml = function(this1) {
@@ -2049,6 +2172,10 @@ auth_views__$impl_Inscr.render = function() {
 	ret.out += "\n<div class=\"page inscription main noloco\">\n   \n   <div class=\"sections\">\n      <section>\n         <h2>inscription</h2>\n         <div class=\"cocobox\"></div>\n      </section>\n   </div> \n</div>\n";
 	return ret.out;
 };
+var command_AppCommand = function() { };
+$hxClasses["command.AppCommand"] = command_AppCommand;
+command_AppCommand.__name__ = "command.AppCommand";
+command_AppCommand.__interfaces__ = [poscope_wire_ICommand];
 var tink_Url = {};
 tink_Url.get_host = function(this1) {
 	return this1.hosts[0];
@@ -5699,6 +5826,18 @@ mime_Mime.extension = function(type) {
 };
 mime_Mime.init = function() {
 };
+var model_Slot = {};
+model_Slot._new = function(data) {
+	return data;
+};
+model_Slot.fromRange = function(date,sMin,eMin) {
+	return { start : model_Slot.setTime(date,sMin), end : model_Slot.setTime(date,eMin), available : true};
+};
+model_Slot.setTime = function(base,totalMinutes) {
+	var h = totalMinutes / 60 | 0;
+	var m = totalMinutes % 60;
+	return new Date(base.getFullYear(),base.getMonth(),base.getDate(),h,m,0);
+};
 var poscope_wire_ILayout = function() { };
 $hxClasses["poscope.wire.ILayout"] = poscope_wire_ILayout;
 poscope_wire_ILayout.__name__ = "poscope.wire.ILayout";
@@ -5901,18 +6040,50 @@ poscope_wire_Log.log = function(msg,$with,pos) {
 	haxe_Log.trace("" + pos.className + " " + pos.lineNumber + " " + $with + ": " + Std.string(msg),{ fileName : "poscope/wire/Log.hx", lineNumber : 5, className : "poscope.wire.Log", methodName : "log"});
 	return msg;
 };
+var routes_IBookingRoute = function() { };
+$hxClasses["routes.IBookingRoute"] = routes_IBookingRoute;
+routes_IBookingRoute.__name__ = "routes.IBookingRoute";
+routes_IBookingRoute.__isInterface__ = true;
+routes_IBookingRoute.prototype = {
+	bookTest: null
+	,book: null
+	,getAvailableSlots: null
+	,__class__: routes_IBookingRoute
+};
 var routes_BookingRoute = function(service) {
 	this.service = service;
 };
 $hxClasses["routes.BookingRoute"] = routes_BookingRoute;
 routes_BookingRoute.__name__ = "routes.BookingRoute";
+routes_BookingRoute.__interfaces__ = [routes_IBookingRoute];
 routes_BookingRoute.prototype = {
 	service: null
-	,getSlots: function(query) {
-		return this.service.getValidSlots(query.artistId,query.studioId,query.date);
+	,getAvailableSlots: function(artistId,studioId,query) {
+		var d = new Date(query.date);
+		return this.service.getSlots(artistId,studioId,d);
 	}
-	,confirm: function(body) {
-		return this.service.createBooking(body);
+	,bookTest: function(query) {
+		return tink_core_Promise.next(this.service.createBooking(query.artistId,query.studioId,new Date(query.start),query.end == null ? new Date(query.start + 3600000) : new Date(query.end)),function(_) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success("Réservation effectuée avec succès !")));
+		});
+	}
+	,book: function(body) {
+		return this.service.createBooking(body.artistId,body.studioId,new Date(body.start),body.end == null ? new Date(body.start + 3600000) : new Date(body.end));
+	}
+	,test: function() {
+		var f = function(f) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(500,f.message,{ fileName : "src/routes/BookingRoute.hx", lineNumber : 57, className : "routes.BookingRoute", methodName : "test"}))));
+		};
+		return tink_core_Future.flatMap(tink_core_Promise.next(this.service.setupTest(),function(n) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success({ msg : "setup ok"})));
+		}),function(o) {
+			switch(o._hx_index) {
+			case 0:
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(o));
+			case 1:
+				return f(o.failure);
+			}
+		});
 	}
 	,__class__: routes_BookingRoute
 };
@@ -16161,6 +16332,337 @@ tink_json_Parser13.prototype = $extend(tink_json_BasicParser.prototype,{
 	}
 	,__class__: tink_json_Parser13
 });
+var tink_json_Parser14 = function() {
+	tink_json_BasicParser.call(this);
+};
+$hxClasses["tink.json.Parser14"] = tink_json_Parser14;
+tink_json_Parser14.__name__ = "tink.json.Parser14";
+tink_json_Parser14.__super__ = tink_json_BasicParser;
+tink_json_Parser14.prototype = $extend(tink_json_BasicParser.prototype,{
+	process0: function() {
+		var _gthis = this;
+		var cur = 0;
+		var v_available = null;
+		var v_end = null;
+		var hasv_end = false;
+		var v_start = null;
+		var hasv_start = false;
+		var __start__ = this.pos;
+		while(true) {
+			var _g = this.source.charCodeAt(this.pos++);
+			var _hx_tmp;
+			if(_g == 123 == true) {
+				break;
+			} else {
+				_hx_tmp = _g < 33;
+				if(_hx_tmp != true) {
+					this.die("expected " + "{");
+				}
+			}
+		}
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var tmp;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			tmp = true;
+		} else {
+			tmp = false;
+		}
+		if(!tmp) {
+			_hx_loop4: while(true) {
+				while(true) {
+					var _g = this.source.charCodeAt(this.pos++);
+					var _hx_tmp;
+					if(_g == 34 == true) {
+						break;
+					} else {
+						_hx_tmp = _g < 33;
+						if(_hx_tmp != true) {
+							this.die("expected " + "\"");
+						}
+					}
+				}
+				cur = this.source.charCodeAt(this.pos++);
+				switch(cur) {
+				case 97:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 118) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 97) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 105) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 108) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 97) {
+										cur = this.source.charCodeAt(this.pos++);
+										if(cur == 98) {
+											cur = this.source.charCodeAt(this.pos++);
+											if(cur == 108) {
+												cur = this.source.charCodeAt(this.pos++);
+												if(cur == 101) {
+													cur = this.source.charCodeAt(this.pos++);
+													if(cur == 34) {
+														while(true) {
+															var _g1 = this.source.charCodeAt(this.pos++);
+															var _hx_tmp1;
+															if(_g1 == 58 == true) {
+																break;
+															} else {
+																_hx_tmp1 = _g1 < 33;
+																if(_hx_tmp1 != true) {
+																	this.die("expected " + ":");
+																}
+															}
+														}
+														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+														var v_available1;
+														if(this.max > this.pos + 3 && this.source.charCodeAt(this.pos) == 110 && this.source.charCodeAt(this.pos + 1) == 117 && this.source.charCodeAt(this.pos + 2) == 108 && this.source.charCodeAt(this.pos + 3) == 108) {
+															this.pos += 4;
+															while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+															v_available1 = true;
+														} else {
+															v_available1 = false;
+														}
+														v_available = v_available1 ? null : this.parseBool();
+														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+														var tmp;
+														if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+															this.pos += 1;
+															tmp = true;
+														} else {
+															tmp = false;
+														}
+														if(!tmp) {
+															break _hx_loop4;
+														} else {
+															continue;
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				case 101:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 110) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 100) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 34) {
+								while(true) {
+									var _g2 = this.source.charCodeAt(this.pos++);
+									var _hx_tmp2;
+									if(_g2 == 58 == true) {
+										break;
+									} else {
+										_hx_tmp2 = _g2 < 33;
+										if(_hx_tmp2 != true) {
+											this.die("expected " + ":");
+										}
+									}
+								}
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								v_end = new Date(parseFloat(this.parseNumber()));
+								hasv_end = true;
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								var tmp1;
+								if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+									this.pos += 1;
+									tmp1 = true;
+								} else {
+									tmp1 = false;
+								}
+								if(!tmp1) {
+									break _hx_loop4;
+								} else {
+									continue;
+								}
+							}
+						}
+					}
+					break;
+				case 115:
+					cur = this.source.charCodeAt(this.pos++);
+					if(cur == 116) {
+						cur = this.source.charCodeAt(this.pos++);
+						if(cur == 97) {
+							cur = this.source.charCodeAt(this.pos++);
+							if(cur == 114) {
+								cur = this.source.charCodeAt(this.pos++);
+								if(cur == 116) {
+									cur = this.source.charCodeAt(this.pos++);
+									if(cur == 34) {
+										while(true) {
+											var _g3 = this.source.charCodeAt(this.pos++);
+											var _hx_tmp3;
+											if(_g3 == 58 == true) {
+												break;
+											} else {
+												_hx_tmp3 = _g3 < 33;
+												if(_hx_tmp3 != true) {
+													this.die("expected " + ":");
+												}
+											}
+										}
+										while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+										v_start = new Date(parseFloat(this.parseNumber()));
+										hasv_start = true;
+										while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+										var tmp2;
+										if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+											this.pos += 1;
+											tmp2 = true;
+										} else {
+											tmp2 = false;
+										}
+										if(!tmp2) {
+											break _hx_loop4;
+										} else {
+											continue;
+										}
+									}
+								}
+							}
+						}
+					}
+					break;
+				}
+				if(cur != 34) {
+					this.skipString();
+				}
+				while(true) {
+					var _g4 = this.source.charCodeAt(this.pos++);
+					var _hx_tmp4;
+					if(_g4 == 58 == true) {
+						break;
+					} else {
+						_hx_tmp4 = _g4 < 33;
+						if(_hx_tmp4 != true) {
+							this.die("expected " + ":");
+						}
+					}
+				}
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				this.skipValue();
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				var tmp3;
+				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+					this.pos += 1;
+					tmp3 = true;
+				} else {
+					tmp3 = false;
+				}
+				if(!tmp3) {
+					break;
+				}
+			}
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			var tmp;
+			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 125) {
+				this.pos += 1;
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				tmp = true;
+			} else {
+				tmp = false;
+			}
+			if(!tmp) {
+				this.die("Expected " + "}");
+			}
+		}
+		var __missing__ = function(field) {
+			return _gthis.die("missing field \"" + field + "\"",__start__);
+		};
+		return { available : v_available, end : hasv_end ? v_end : __missing__("end"), start : hasv_start ? v_start : __missing__("start")};
+	}
+	,parse: function(source) {
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		this.init(source);
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var tmp;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 91) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			tmp = true;
+		} else {
+			tmp = false;
+		}
+		if(!tmp) {
+			this.die("Expected " + "[");
+		}
+		var __ret = [];
+		while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+		var tmp;
+		if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
+			this.pos += 1;
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			tmp = true;
+		} else {
+			tmp = false;
+		}
+		if(!tmp) {
+			while(true) {
+				__ret.push(this.process0());
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				var tmp;
+				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+					this.pos += 1;
+					while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+					tmp = true;
+				} else {
+					tmp = false;
+				}
+				if(!tmp) {
+					break;
+				}
+			}
+			while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+			var tmp;
+			if(this.max > this.pos && this.source.charCodeAt(this.pos) == 93) {
+				this.pos += 1;
+				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+				tmp = true;
+			} else {
+				tmp = false;
+			}
+			if(!tmp) {
+				this.die("Expected " + "]");
+			}
+		}
+		var _g = 0;
+		var _g1 = this.afterParsing;
+		while(_g < _g1.length) {
+			var f = _g1[_g];
+			++_g;
+			f();
+		}
+		if(this.afterParsing.length > 0) {
+			this.afterParsing = [];
+		}
+		return __ret;
+	}
+	,tryParse: function(source) {
+		var _gthis = this;
+		return tink_core_TypedError.catchExceptions(function() {
+			var ret = _gthis.parse(source);
+			while(_gthis.source.charCodeAt(_gthis.pos) < 33) _gthis.pos++;
+			if(_gthis.pos < _gthis.max) {
+				_gthis.die("Invalid data after JSON document");
+			}
+			return ret;
+		},null,{ fileName : "tink/json/macros/Macro.hx", lineNumber : 107, className : "tink.json.Parser14", methodName : "tryParse"});
+	}
+	,__class__: tink_json_Parser14
+});
 var tink_json_Parser2 = function() {
 	tink_json_BasicParser.call(this);
 };
@@ -17101,17 +17603,14 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 	process0: function() {
 		var _gthis = this;
 		var cur = 0;
-		var v__22 = 0;
-		var hasv__22 = false;
-		var v__23 = null;
+		var v__23 = 0;
 		var hasv__23 = false;
-		var v__24 = null;
-		var v__25 = null;
+		var v__24 = .0;
+		var hasv__24 = false;
+		var v__25 = .0;
 		var hasv__25 = false;
-		var v__26 = null;
+		var v__26 = 0;
 		var hasv__26 = false;
-		var v__27 = 0;
-		var hasv__27 = false;
 		var __start__ = this.pos;
 		while(true) {
 			var _g = this.source.charCodeAt(this.pos++);
@@ -17180,14 +17679,8 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 														}
 													}
 													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-													var __start__1 = this.pos;
-													var rep = parseInt(this.parseNumber());
-													try {
-														v__22 = tink_json_Representation.get(rep);
-													} catch( _g2 ) {
-														v__22 = this.die(Std.string(haxe_Exception.caught(_g2).unwrap()),__start__1);
-													}
-													hasv__22 = true;
+													v__23 = parseInt(this.parseNumber());
+													hasv__23 = true;
 													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
 													var tmp;
 													if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
@@ -17216,88 +17709,35 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 						cur = this.source.charCodeAt(this.pos++);
 						if(cur == 100) {
 							cur = this.source.charCodeAt(this.pos++);
-							if(cur == 84) {
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 105) {
-									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 109) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 101) {
-											cur = this.source.charCodeAt(this.pos++);
-											if(cur == 34) {
-												while(true) {
-													var _g3 = this.source.charCodeAt(this.pos++);
-													var _hx_tmp2;
-													if(_g3 == 58 == true) {
-														break;
-													} else {
-														_hx_tmp2 = _g3 < 33;
-														if(_hx_tmp2 != true) {
-															this.die("expected " + ":");
-														}
-													}
-												}
-												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-												v__23 = new Date(parseFloat(this.parseNumber()));
-												hasv__23 = true;
-												while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-												var tmp1;
-												if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-													this.pos += 1;
-													tmp1 = true;
-												} else {
-													tmp1 = false;
-												}
-												if(!tmp1) {
-													break _hx_loop4;
-												} else {
-													continue;
-												}
-											}
+							if(cur == 34) {
+								while(true) {
+									var _g2 = this.source.charCodeAt(this.pos++);
+									var _hx_tmp2;
+									if(_g2 == 58 == true) {
+										break;
+									} else {
+										_hx_tmp2 = _g2 < 33;
+										if(_hx_tmp2 != true) {
+											this.die("expected " + ":");
 										}
 									}
 								}
-							}
-						}
-					}
-					break;
-				case 105:
-					cur = this.source.charCodeAt(this.pos++);
-					if(cur == 100) {
-						cur = this.source.charCodeAt(this.pos++);
-						if(cur == 34) {
-							while(true) {
-								var _g4 = this.source.charCodeAt(this.pos++);
-								var _hx_tmp3;
-								if(_g4 == 58 == true) {
-									break;
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								v__24 = parseFloat(this.parseNumber());
+								hasv__24 = true;
+								while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+								var tmp1;
+								if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+									this.pos += 1;
+									tmp1 = true;
 								} else {
-									_hx_tmp3 = _g4 < 33;
-									if(_hx_tmp3 != true) {
-										this.die("expected " + ":");
-									}
+									tmp1 = false;
 								}
-							}
-							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-							var __start__2 = this.pos;
-							var rep1 = parseInt(this.parseNumber());
-							try {
-								v__24 = tink_json_Representation.get(rep1);
-							} catch( _g5 ) {
-								v__24 = this.die(Std.string(haxe_Exception.caught(_g5).unwrap()),__start__2);
-							}
-							while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-							var tmp2;
-							if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-								this.pos += 1;
-								tmp2 = true;
-							} else {
-								tmp2 = false;
-							}
-							if(!tmp2) {
-								break _hx_loop4;
-							} else {
-								continue;
+								if(!tmp1) {
+									break _hx_loop4;
+								} else {
+									continue;
+								}
 							}
 						}
 					}
@@ -17309,94 +17749,41 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 						switch(cur) {
 						case 97:
 							cur = this.source.charCodeAt(this.pos++);
-							switch(cur) {
-							case 114:
+							if(cur == 114) {
 								cur = this.source.charCodeAt(this.pos++);
 								if(cur == 116) {
 									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 84) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 105) {
-											cur = this.source.charCodeAt(this.pos++);
-											if(cur == 109) {
-												cur = this.source.charCodeAt(this.pos++);
-												if(cur == 101) {
-													cur = this.source.charCodeAt(this.pos++);
-													if(cur == 34) {
-														while(true) {
-															var _g6 = this.source.charCodeAt(this.pos++);
-															var _hx_tmp4;
-															if(_g6 == 58 == true) {
-																break;
-															} else {
-																_hx_tmp4 = _g6 < 33;
-																if(_hx_tmp4 != true) {
-																	this.die("expected " + ":");
-																}
-															}
-														}
-														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-														v__25 = new Date(parseFloat(this.parseNumber()));
-														hasv__25 = true;
-														while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-														var tmp3;
-														if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-															this.pos += 1;
-															tmp3 = true;
-														} else {
-															tmp3 = false;
-														}
-														if(!tmp3) {
-															break _hx_loop4;
-														} else {
-															continue;
-														}
-													}
+									if(cur == 34) {
+										while(true) {
+											var _g3 = this.source.charCodeAt(this.pos++);
+											var _hx_tmp3;
+											if(_g3 == 58 == true) {
+												break;
+											} else {
+												_hx_tmp3 = _g3 < 33;
+												if(_hx_tmp3 != true) {
+													this.die("expected " + ":");
 												}
 											}
 										}
-									}
-								}
-								break;
-							case 116:
-								cur = this.source.charCodeAt(this.pos++);
-								if(cur == 117) {
-									cur = this.source.charCodeAt(this.pos++);
-									if(cur == 115) {
-										cur = this.source.charCodeAt(this.pos++);
-										if(cur == 34) {
-											while(true) {
-												var _g7 = this.source.charCodeAt(this.pos++);
-												var _hx_tmp5;
-												if(_g7 == 58 == true) {
-													break;
-												} else {
-													_hx_tmp5 = _g7 < 33;
-													if(_hx_tmp5 != true) {
-														this.die("expected " + ":");
-													}
-												}
-											}
-											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-											v__26 = tink_json_JsonString.toString(this.parseString());
-											hasv__26 = true;
-											while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-											var tmp4;
-											if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
-												this.pos += 1;
-												tmp4 = true;
-											} else {
-												tmp4 = false;
-											}
-											if(!tmp4) {
-												break _hx_loop4;
-											} else {
-												continue;
-											}
+										while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+										v__25 = parseFloat(this.parseNumber());
+										hasv__25 = true;
+										while(this.source.charCodeAt(this.pos) < 33) this.pos++;
+										var tmp2;
+										if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
+											this.pos += 1;
+											tmp2 = true;
+										} else {
+											tmp2 = false;
+										}
+										if(!tmp2) {
+											break _hx_loop4;
+										} else {
+											continue;
 										}
 									}
 								}
-								break;
 							}
 							break;
 						case 117:
@@ -17413,35 +17800,29 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 												cur = this.source.charCodeAt(this.pos++);
 												if(cur == 34) {
 													while(true) {
-														var _g8 = this.source.charCodeAt(this.pos++);
-														var _hx_tmp6;
-														if(_g8 == 58 == true) {
+														var _g4 = this.source.charCodeAt(this.pos++);
+														var _hx_tmp4;
+														if(_g4 == 58 == true) {
 															break;
 														} else {
-															_hx_tmp6 = _g8 < 33;
-															if(_hx_tmp6 != true) {
+															_hx_tmp4 = _g4 < 33;
+															if(_hx_tmp4 != true) {
 																this.die("expected " + ":");
 															}
 														}
 													}
 													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-													var __start__3 = this.pos;
-													var rep2 = parseInt(this.parseNumber());
-													try {
-														v__27 = tink_json_Representation.get(rep2);
-													} catch( _g9 ) {
-														v__27 = this.die(Std.string(haxe_Exception.caught(_g9).unwrap()),__start__3);
-													}
-													hasv__27 = true;
+													v__26 = parseInt(this.parseNumber());
+													hasv__26 = true;
 													while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-													var tmp5;
+													var tmp3;
 													if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
 														this.pos += 1;
-														tmp5 = true;
+														tmp3 = true;
 													} else {
-														tmp5 = false;
+														tmp3 = false;
 													}
-													if(!tmp5) {
+													if(!tmp3) {
 														break _hx_loop4;
 													} else {
 														continue;
@@ -17461,13 +17842,13 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 					this.skipString();
 				}
 				while(true) {
-					var _g10 = this.source.charCodeAt(this.pos++);
-					var _hx_tmp7;
-					if(_g10 == 58 == true) {
+					var _g5 = this.source.charCodeAt(this.pos++);
+					var _hx_tmp5;
+					if(_g5 == 58 == true) {
 						break;
 					} else {
-						_hx_tmp7 = _g10 < 33;
-						if(_hx_tmp7 != true) {
+						_hx_tmp5 = _g5 < 33;
+						if(_hx_tmp5 != true) {
 							this.die("expected " + ":");
 						}
 					}
@@ -17475,14 +17856,14 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
 				this.skipValue();
 				while(this.source.charCodeAt(this.pos) < 33) this.pos++;
-				var tmp6;
+				var tmp4;
 				if(this.max > this.pos && this.source.charCodeAt(this.pos) == 44) {
 					this.pos += 1;
-					tmp6 = true;
+					tmp4 = true;
 				} else {
-					tmp6 = false;
+					tmp4 = false;
 				}
-				if(!tmp6) {
+				if(!tmp4) {
 					break;
 				}
 			}
@@ -17502,7 +17883,7 @@ tink_json_Parser6.prototype = $extend(tink_json_BasicParser.prototype,{
 		var __missing__ = function(field) {
 			return _gthis.die("missing field \"" + field + "\"",__start__);
 		};
-		return { _22 : hasv__22 ? v__22 : __missing__("artistId"), _23 : hasv__23 ? v__23 : __missing__("endTime"), _24 : v__24, _25 : hasv__25 ? v__25 : __missing__("startTime"), _26 : hasv__26 ? v__26 : __missing__("status"), _27 : hasv__27 ? v__27 : __missing__("studioId")};
+		return { _23 : hasv__23 ? v__23 : __missing__("artistId"), _24 : hasv__24 ? v__24 : __missing__("end"), _25 : hasv__25 ? v__25 : __missing__("start"), _26 : hasv__26 ? v__26 : __missing__("studioId")};
 	}
 	,parse: function(source) {
 		if(this.afterParsing.length > 0) {
@@ -18633,51 +19014,6 @@ tink_json_Writer10.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value._37;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"field\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value._38;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"id\":";
-		this.buf += value1 == null ? "null" : "" + value1;
-		var value1 = value._39;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"value\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		this.buf += String.fromCodePoint(125);
-	}
-	,write: function(value) {
-		this.init();
-		this.process0(value);
-		return this.buf.toString();
-	}
-	,__class__: tink_json_Writer10
-});
-var tink_json_Writer11 = function() {
-	tink_json_BasicWriter.call(this);
-};
-$hxClasses["tink.json.Writer11"] = tink_json_Writer11;
-tink_json_Writer11.__name__ = "tink.json.Writer11";
-tink_json_Writer11.__super__ = tink_json_BasicWriter;
-tink_json_Writer11.prototype = $extend(tink_json_BasicWriter.prototype,{
-	process0: function(value) {
-		var __first = true;
-		this.buf += String.fromCodePoint(123);
 		var value1 = value._40;
 		if(__first) {
 			__first = false;
@@ -18703,15 +19039,15 @@ tink_json_Writer11.prototype = $extend(tink_json_BasicWriter.prototype,{
 		this.process0(value);
 		return this.buf.toString();
 	}
-	,__class__: tink_json_Writer11
+	,__class__: tink_json_Writer10
 });
-var tink_json_Writer12 = function() {
+var tink_json_Writer11 = function() {
 	tink_json_BasicWriter.call(this);
 };
-$hxClasses["tink.json.Writer12"] = tink_json_Writer12;
-tink_json_Writer12.__name__ = "tink.json.Writer12";
-tink_json_Writer12.__super__ = tink_json_BasicWriter;
-tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
+$hxClasses["tink.json.Writer11"] = tink_json_Writer11;
+tink_json_Writer11.__name__ = "tink.json.Writer11";
+tink_json_Writer11.__super__ = tink_json_BasicWriter;
+tink_json_Writer11.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
@@ -18749,15 +19085,15 @@ tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
 		this.process0(value);
 		return this.buf.toString();
 	}
-	,__class__: tink_json_Writer12
+	,__class__: tink_json_Writer11
 });
-var tink_json_Writer13 = function() {
+var tink_json_Writer12 = function() {
 	tink_json_BasicWriter.call(this);
 };
-$hxClasses["tink.json.Writer13"] = tink_json_Writer13;
-tink_json_Writer13.__name__ = "tink.json.Writer13";
-tink_json_Writer13.__super__ = tink_json_BasicWriter;
-tink_json_Writer13.prototype = $extend(tink_json_BasicWriter.prototype,{
+$hxClasses["tink.json.Writer12"] = tink_json_Writer12;
+tink_json_Writer12.__name__ = "tink.json.Writer12";
+tink_json_Writer12.__super__ = tink_json_BasicWriter;
+tink_json_Writer12.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
@@ -18778,6 +19114,57 @@ tink_json_Writer13.prototype = $extend(tink_json_BasicWriter.prototype,{
 		this.buf += "\"pass\":";
 		var s = JSON.stringify(value1);
 		this.buf += s;
+		this.buf += String.fromCodePoint(125);
+	}
+	,write: function(value) {
+		this.init();
+		this.process0(value);
+		return this.buf.toString();
+	}
+	,__class__: tink_json_Writer12
+});
+var tink_json_Writer13 = function() {
+	tink_json_BasicWriter.call(this);
+};
+$hxClasses["tink.json.Writer13"] = tink_json_Writer13;
+tink_json_Writer13.__name__ = "tink.json.Writer13";
+tink_json_Writer13.__super__ = tink_json_BasicWriter;
+tink_json_Writer13.prototype = $extend(tink_json_BasicWriter.prototype,{
+	process0: function(value) {
+		var __first = true;
+		this.buf += String.fromCodePoint(123);
+		var value1 = value._51;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"artistId\":";
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._52;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"end\":";
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._53;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"start\":";
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._54;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"studioId\":";
+		this.buf += value1 == null ? "null" : "" + value1;
 		this.buf += String.fromCodePoint(125);
 	}
 	,write: function(value) {
@@ -19277,82 +19664,6 @@ tink_json_Writer7.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
-		var value1 = value.artistId;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"artistId\":";
-		var value2 = tink_json_Representation.get(value1);
-		this.buf += value2 == null ? "null" : "" + value2;
-		var value1 = value.endTime;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"endTime\":";
-		var v = value1.getTime();
-		this.buf += v == null ? "null" : "" + v;
-		var value1 = value.startTime;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"startTime\":";
-		var v = value1.getTime();
-		this.buf += v == null ? "null" : "" + v;
-		var value1 = value.status;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"status\":";
-		var s = JSON.stringify(value1);
-		this.buf += s;
-		var value1 = value.studioId;
-		if(__first) {
-			__first = false;
-		} else {
-			this.buf += String.fromCodePoint(44);
-		}
-		this.buf += "\"studioId\":";
-		var value2 = tink_json_Representation.get(value1);
-		this.buf += value2 == null ? "null" : "" + value2;
-		var _g = value.id;
-		if(_g != null) {
-			var value = _g;
-			if(__first) {
-				__first = false;
-			} else {
-				this.buf += String.fromCodePoint(44);
-			}
-			this.buf += "\"id\":";
-			var value1 = tink_json_Representation.get(value);
-			this.buf += value1 == null ? "null" : "" + value1;
-		}
-		this.buf += String.fromCodePoint(125);
-	}
-	,write: function(value) {
-		this.init();
-		this.process0(value);
-		return this.buf.toString();
-	}
-	,__class__: tink_json_Writer7
-});
-var tink_json_Writer8 = function() {
-	tink_json_BasicWriter.call(this);
-};
-$hxClasses["tink.json.Writer8"] = tink_json_Writer8;
-tink_json_Writer8.__name__ = "tink.json.Writer8";
-tink_json_Writer8.__super__ = tink_json_BasicWriter;
-tink_json_Writer8.prototype = $extend(tink_json_BasicWriter.prototype,{
-	process0: function(value) {
-		var __first = true;
-		this.buf += String.fromCodePoint(123);
 		var value1 = value._30;
 		if(__first) {
 			__first = false;
@@ -19387,15 +19698,15 @@ tink_json_Writer8.prototype = $extend(tink_json_BasicWriter.prototype,{
 		this.process0(value);
 		return this.buf.toString();
 	}
-	,__class__: tink_json_Writer8
+	,__class__: tink_json_Writer7
 });
-var tink_json_Writer9 = function() {
+var tink_json_Writer8 = function() {
 	tink_json_BasicWriter.call(this);
 };
-$hxClasses["tink.json.Writer9"] = tink_json_Writer9;
-tink_json_Writer9.__name__ = "tink.json.Writer9";
-tink_json_Writer9.__super__ = tink_json_BasicWriter;
-tink_json_Writer9.prototype = $extend(tink_json_BasicWriter.prototype,{
+$hxClasses["tink.json.Writer8"] = tink_json_Writer8;
+tink_json_Writer8.__name__ = "tink.json.Writer8";
+tink_json_Writer8.__super__ = tink_json_BasicWriter;
+tink_json_Writer8.prototype = $extend(tink_json_BasicWriter.prototype,{
 	process0: function(value) {
 		var __first = true;
 		this.buf += String.fromCodePoint(123);
@@ -19445,6 +19756,51 @@ tink_json_Writer9.prototype = $extend(tink_json_BasicWriter.prototype,{
 				this.buf += s;
 			}
 		}
+		this.buf += String.fromCodePoint(125);
+	}
+	,write: function(value) {
+		this.init();
+		this.process0(value);
+		return this.buf.toString();
+	}
+	,__class__: tink_json_Writer8
+});
+var tink_json_Writer9 = function() {
+	tink_json_BasicWriter.call(this);
+};
+$hxClasses["tink.json.Writer9"] = tink_json_Writer9;
+tink_json_Writer9.__name__ = "tink.json.Writer9";
+tink_json_Writer9.__super__ = tink_json_BasicWriter;
+tink_json_Writer9.prototype = $extend(tink_json_BasicWriter.prototype,{
+	process0: function(value) {
+		var __first = true;
+		this.buf += String.fromCodePoint(123);
+		var value1 = value._37;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"field\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
+		var value1 = value._38;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"id\":";
+		this.buf += value1 == null ? "null" : "" + value1;
+		var value1 = value._39;
+		if(__first) {
+			__first = false;
+		} else {
+			this.buf += String.fromCodePoint(44);
+		}
+		this.buf += "\"value\":";
+		var s = JSON.stringify(value1);
+		this.buf += s;
 		this.buf += String.fromCodePoint(125);
 	}
 	,write: function(value) {
@@ -19971,6 +20327,98 @@ tink_pure_PairListIterator.prototype = {
 		return { key : ret.a, value : ret.b};
 	}
 	,__class__: tink_pure_PairListIterator
+};
+var tink_querystring_Builder = function() { };
+$hxClasses["tink.querystring.Builder"] = tink_querystring_Builder;
+tink_querystring_Builder.__name__ = "tink.querystring.Builder";
+var tink_querystring_BuilderBase = function() { };
+$hxClasses["tink.querystring.BuilderBase"] = tink_querystring_BuilderBase;
+tink_querystring_BuilderBase.__name__ = "tink.querystring.BuilderBase";
+tink_querystring_BuilderBase.prototype = {
+	buffer: null
+	,__class__: tink_querystring_BuilderBase
+};
+var tink_querystring_DefaultBuffer = {};
+tink_querystring_DefaultBuffer._new = function() {
+	return [];
+};
+tink_querystring_DefaultBuffer.add = function(this1,name,value) {
+	this1.push(name + "=" + tink_url_Portion.ofString(value));
+};
+tink_querystring_DefaultBuffer.flush = function(this1) {
+	return this1.join("&");
+};
+var tink_querystring_Builder0 = function() {
+};
+$hxClasses["tink.querystring.Builder0"] = tink_querystring_Builder0;
+tink_querystring_Builder0.__name__ = "tink.querystring.Builder0";
+tink_querystring_Builder0.prototype = {
+	stringify: function(data,keymaker) {
+		if(keymaker == null) {
+			keymaker = new tink_querystring_DefaultKeymaker();
+		}
+		var buffer = [];
+		this.process0("",buffer,keymaker,data);
+		return buffer;
+	}
+	,process0: function(prefix,buffer,keymaker,data) {
+		var prefix1 = prefix == "" ? "artistId" : keymaker.field(prefix,"artistId");
+		var data1 = data._47;
+		buffer.push(new tink_core_NamedWith(tink_url_Portion.ofString(prefix1),tink_url_Portion.ofString(data1 == null ? "null" : "" + data1)));
+		var prefix1 = prefix == "" ? "end" : keymaker.field(prefix,"end");
+		var data1 = data._48;
+		buffer.push(new tink_core_NamedWith(tink_url_Portion.ofString(prefix1),tink_url_Portion.ofString(data1 == null ? "null" : "" + data1)));
+		var prefix1 = prefix == "" ? "start" : keymaker.field(prefix,"start");
+		var data1 = data._49;
+		buffer.push(new tink_core_NamedWith(tink_url_Portion.ofString(prefix1),tink_url_Portion.ofString(data1 == null ? "null" : "" + data1)));
+		var prefix1 = prefix == "" ? "studioId" : keymaker.field(prefix,"studioId");
+		var data1 = data._50;
+		buffer.push(new tink_core_NamedWith(tink_url_Portion.ofString(prefix1),tink_url_Portion.ofString(data1 == null ? "null" : "" + data1)));
+	}
+	,__class__: tink_querystring_Builder0
+};
+var tink_querystring_Builder1 = function() {
+};
+$hxClasses["tink.querystring.Builder1"] = tink_querystring_Builder1;
+tink_querystring_Builder1.__name__ = "tink.querystring.Builder1";
+tink_querystring_Builder1.prototype = {
+	stringify: function(data,keymaker) {
+		if(keymaker == null) {
+			keymaker = new tink_querystring_DefaultKeymaker();
+		}
+		var buffer = [];
+		this.process0("",buffer,keymaker,data);
+		return buffer;
+	}
+	,process0: function(prefix,buffer,keymaker,data) {
+		var prefix1 = prefix == "" ? "date" : keymaker.field(prefix,"date");
+		var data1 = data._55;
+		buffer.push(new tink_core_NamedWith(tink_url_Portion.ofString(prefix1),tink_url_Portion.ofString(data1 == null ? "null" : "" + data1)));
+	}
+	,__class__: tink_querystring_Builder1
+};
+var tink_querystring_Keymaker = function() { };
+$hxClasses["tink.querystring.Keymaker"] = tink_querystring_Keymaker;
+tink_querystring_Keymaker.__name__ = "tink.querystring.Keymaker";
+tink_querystring_Keymaker.__isInterface__ = true;
+tink_querystring_Keymaker.prototype = {
+	field: null
+	,index: null
+	,__class__: tink_querystring_Keymaker
+};
+var tink_querystring_DefaultKeymaker = function() {
+};
+$hxClasses["tink.querystring.DefaultKeymaker"] = tink_querystring_DefaultKeymaker;
+tink_querystring_DefaultKeymaker.__name__ = "tink.querystring.DefaultKeymaker";
+tink_querystring_DefaultKeymaker.__interfaces__ = [tink_querystring_Keymaker];
+tink_querystring_DefaultKeymaker.prototype = {
+	field: function(name,field) {
+		return "" + name + "." + field;
+	}
+	,index: function(name,index) {
+		return "" + name + "[" + index + "]";
+	}
+	,__class__: tink_querystring_DefaultKeymaker
 };
 var tink_querystring_Pairs = {};
 tink_querystring_Pairs.portions = function(s) {
@@ -20505,11 +20953,13 @@ tink_querystring_Parser5.prototype = $extend(tink_querystring_ParserBase.prototy
 		var tree = tink_querystring_FieldTools.getSub(field);
 		var field = tree.h["artistId"];
 		var __o = this.attempt("artistId",tink_Stringly.parseInt(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
-		var field = tree.h["date"];
-		var __o1 = this.attempt("date",tink_Stringly.parseDate(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
+		var field = tree.h["end"];
+		var __o1 = this.attempt("end",tink_Stringly.parseFloat(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
+		var field = tree.h["start"];
+		var __o2 = this.attempt("start",tink_Stringly.parseFloat(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))));
 		var field = tree.h["studioId"];
-		var __o2 = { _19 : __o, _20 : __o1, _21 : this.attempt("studioId",tink_Stringly.parseInt(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))))};
-		return __o2;
+		var __o3 = { _19 : __o, _20 : __o1, _21 : __o2, _22 : this.attempt("studioId",tink_Stringly.parseInt(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))))};
+		return __o3;
 	}
 	,__class__: tink_querystring_Parser5
 });
@@ -20533,13 +20983,71 @@ tink_querystring_Parser6.prototype = $extend(tink_querystring_ParserBase.prototy
 	}
 	,process0: function(name,field) {
 		var tree = tink_querystring_FieldTools.getSub(field);
+		var field = tree.h["artistId"];
+		var __o = tink_web_forms_FormField.toInt(tink_querystring_FieldTools.getValue(field));
+		var field = tree.h["end"];
+		var __o1 = tink_web_forms_FormField.toInt(tink_querystring_FieldTools.getValue(field));
+		var field = tree.h["start"];
+		var __o2 = tink_web_forms_FormField.toInt(tink_querystring_FieldTools.getValue(field));
+		var field = tree.h["studioId"];
+		var __o3 = { _23 : __o, _24 : __o1, _25 : __o2, _26 : tink_web_forms_FormField.toInt(tink_querystring_FieldTools.getValue(field))};
+		return __o3;
+	}
+	,__class__: tink_querystring_Parser6
+});
+var tink_querystring_Parser7 = function(onError,pos) {
+	tink_querystring_ParserBase.call(this,onError,pos);
+};
+$hxClasses["tink.querystring.Parser7"] = tink_querystring_Parser7;
+tink_querystring_Parser7.__name__ = "tink.querystring.Parser7";
+tink_querystring_Parser7.__super__ = tink_querystring_ParserBase;
+tink_querystring_Parser7.prototype = $extend(tink_querystring_ParserBase.prototype,{
+	getName: function(p) {
+		return p.name;
+	}
+	,getValue: function(p) {
+		return p.value;
+	}
+	,parse: function(input) {
+		this.init(input,$bind(this,this.getName),$bind(this,this.getValue));
+		var field = tink_querystring_Field.Sub(this.root);
+		return this.process0("",field);
+	}
+	,process0: function(name,field) {
+		var tree = tink_querystring_FieldTools.getSub(field);
+		var field = tree.h["date"];
+		var __o = { _27 : this.attempt("date",tink_Stringly.parseFloat(tink_url_Portion.stringly(tink_querystring_FieldTools.getValue(field))))};
+		return __o;
+	}
+	,__class__: tink_querystring_Parser7
+});
+var tink_querystring_Parser8 = function(onError,pos) {
+	tink_querystring_ParserBase.call(this,onError,pos);
+};
+$hxClasses["tink.querystring.Parser8"] = tink_querystring_Parser8;
+tink_querystring_Parser8.__name__ = "tink.querystring.Parser8";
+tink_querystring_Parser8.__super__ = tink_querystring_ParserBase;
+tink_querystring_Parser8.prototype = $extend(tink_querystring_ParserBase.prototype,{
+	getName: function(p) {
+		return p.name;
+	}
+	,getValue: function(p) {
+		return p.value;
+	}
+	,parse: function(input) {
+		this.init(input,$bind(this,this.getName),$bind(this,this.getValue));
+		var field = tink_querystring_Field.Sub(this.root);
+		return this.process0("",field);
+	}
+	,process0: function(name,field) {
+		var tree = tink_querystring_FieldTools.getSub(field);
 		var field = tree.h["id"];
 		var __o = tink_web_forms_FormField.toString(tink_querystring_FieldTools.getValue(field));
 		var field = tree.h["pass"];
 		var __o1 = { _0 : __o, _1 : tink_web_forms_FormField.toString(tink_querystring_FieldTools.getValue(field))};
 		return __o1;
 	}
-	,__class__: tink_querystring_Parser6
+	,__class__: tink_querystring_Parser8
 });
 var tink_s2d_Geometry = $hxEnums["tink.s2d.Geometry"] = { __ename__:"tink.s2d.Geometry",__constructs__:null
 	,Point: ($_=function(v) { return {_hx_index:0,v:v,__enum__:"tink.s2d.Geometry",toString:$estr}; },$_._hx_name="Point",$_.__params__ = ["v"],$_)
@@ -29271,6 +29779,9 @@ tink_web_proxy_Remote0.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 	autho: function() {
 		return new tink_web_proxy_Remote1(this.client,tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["autho"], query : [], headers : [].concat([])}));
 	}
+	,booking: function() {
+		return new tink_web_proxy_Remote2(this.client,tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["booking"], query : [], headers : [].concat([])}));
+	}
 	,otto: function(body) {
 		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer14().write({ _28 : body.id, _29 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["otto"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
@@ -29307,7 +29818,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,recUser: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer8().write({ _30 : body.id, _31 : body.mail, _32 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer7().write({ _30 : body.id, _31 : body.mail, _32 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recUser"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29331,7 +29842,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["profile",tink_url_Portion.ofString(id == null ? "null" : "" + id)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser12(),$bind($_,$_.tryParse))));
 	}
 	,recProfile: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer9().write({ _33 : body.id, _34 : body.name, _35 : body.tel, _36 : body.user_id})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer8().write({ _33 : body.id, _34 : body.name, _35 : body.tel, _36 : body.user_id})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recProfile"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29367,7 +29878,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,upatche: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer10().write({ _37 : body.field, _38 : body.id, _39 : body.value})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer9().write({ _37 : body.field, _38 : body.id, _39 : body.value})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["update"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"PATCH",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29379,13 +29890,13 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,otto: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer11().write({ _40 : body.id, _41 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer10().write({ _40 : body.id, _41 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["otto"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(new tink_http_IncomingResponse(header,body))));
 		});
 	}
 	,signup: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer12().write({ _42 : body.id, _43 : body.mail, _44 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer11().write({ _42 : body.id, _43 : body.mail, _44 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["signup"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29411,7 +29922,7 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["recup",tink_url_Portion.ofString(mail)], query : [], headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser8(),$bind($_,$_.tryParse))));
 	}
 	,restore: function(body) {
-		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer13().write({ _45 : body.id, _46 : body.pass})));
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer12().write({ _45 : body.id, _46 : body.pass})));
 		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["restore"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
 			if(header.statusCode >= 400) {
 				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
@@ -29423,6 +29934,37 @@ tink_web_proxy_Remote1.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
 		});
 	}
 	,__class__: tink_web_proxy_Remote1
+});
+var tink_web_proxy_Remote2 = function(client,endpoint) {
+	tink_web_proxy_RemoteBase.call(this,client,endpoint);
+};
+$hxClasses["tink.web.proxy.Remote2"] = tink_web_proxy_Remote2;
+tink_web_proxy_Remote2.__name__ = "tink.web.proxy.Remote2";
+tink_web_proxy_Remote2.__super__ = tink_web_proxy_RemoteBase;
+tink_web_proxy_Remote2.prototype = $extend(tink_web_proxy_RemoteBase.prototype,{
+	bookTest: function(query) {
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["book-test"], query : [].concat(new tink_querystring_Builder0().stringify({ _47 : query.artistId, _48 : query.end, _49 : query.start, _50 : query.studioId})), headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(new tink_http_IncomingResponse(header,body))));
+		});
+	}
+	,book: function(body) {
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(new tink_json_Writer13().write({ _51 : body.artistId, _52 : body.end, _53 : body.start, _54 : body.studioId})));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["book"], query : [], headers : [new tink_http_HeaderField("content-type","application/json"),new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength()))].concat([])}),this.client,"POST",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),function(header,body) {
+			if(header.statusCode >= 400) {
+				return tink_core_Promise.next(tink_io_RealSourceTools.all(body),function(chunk) {
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(header.statusCode,chunk.toString(),{ fileName : "tink/web/macros/Proxify.hx", lineNumber : 173, className : "tink.web.proxy.Remote2", methodName : "book"}))));
+				});
+			} else {
+				return tink_core_Promise.NOISE;
+			}
+		});
+	}
+	,getAvailableSlots: function(artistId,studioId,query) {
+		var __body__ = tink_chunk_ByteChunk.of(haxe_io_Bytes.ofString(""));
+		return tink_web_proxy_RemoteEndpoint.request(tink_web_proxy_RemoteEndpoint.sub(this.endpoint,{ path : ["slots",tink_url_Portion.ofString(artistId == null ? "null" : "" + artistId),tink_url_Portion.ofString(studioId == null ? "null" : "" + studioId)], query : [].concat(new tink_querystring_Builder1().stringify({ _55 : query.date})), headers : [new tink_http_HeaderField("content-length",tink_http_HeaderValue.ofInt(__body__.getLength())),new tink_http_HeaderField("accept","application/json")].concat([])}),this.client,"GET",new tink_streams_Single(new tink_core__$Lazy_LazyConst(__body__)),tink_web_proxy_ResponseReader.ofStringReader(($_=new tink_json_Parser14(),$bind($_,$_.tryParse))));
+	}
+	,__class__: tink_web_proxy_Remote2
 });
 var tink_web_routing_Path = {};
 tink_web_routing_Path.toString = function(this1) {
@@ -29738,10 +30280,14 @@ tink_web_routing_Router0.prototype = {
 			}
 			break;
 		case "booking":
-			if(_g3) {
+			if(_g == "GET") {
+				if(_g3) {
+					return this.booking(ctx,1);
+				} else {
+					return this.home(ctx);
+				}
+			} else if(_g3 == true) {
 				return this.booking(ctx,1);
-			} else if(_g == "GET") {
-				return this.home(ctx);
 			} else {
 				var this1 = ctx.request.header.url;
 				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Server.hx", lineNumber : 69, className : "tink.web.routing.Router0", methodName : "route"}))));
@@ -29850,15 +30396,9 @@ tink_web_routing_Router0.prototype = {
 			return new tink_web_routing_Router1(__target__).route(ctx1);
 		});
 	}
-	,booking: function(ctx,__depth__) {
-		var ctx1 = ctx.sub(__depth__);
-		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(this.target.booking))),function(__target__) {
-			return new tink_web_routing_Router2(__target__).route(ctx1);
-		});
-	}
 	,home: function(ctx) {
-		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(this.target.home()))),function(v) {
-			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.ofUrl(v))));
+		return tink_core_Promise.next(this.target.home(),function(v) {
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.ofTemplate(v))));
 		});
 	}
 	,setup: function(ctx) {
@@ -29866,7 +30406,13 @@ tink_web_routing_Router0.prototype = {
 			if(ctx.accepts("application/json")) {
 				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer0().write(__data__),[]))));
 			}
-			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/app/Root.hx", lineNumber : 76, className : "tink.web.routing.Router0", methodName : "setup"}))));
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/app/Root.hx", lineNumber : 62, className : "tink.web.routing.Router0", methodName : "setup"}))));
+		});
+	}
+	,booking: function(ctx,__depth__) {
+		var ctx1 = ctx.sub(__depth__);
+		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(this.target.booking))),function(__target__) {
+			return new tink_web_routing_Router2(__target__).route(ctx1);
 		});
 	}
 	,notFound: function(ctx,err) {
@@ -29914,7 +30460,7 @@ tink_web_routing_Router0.prototype = {
 			break;
 		case "application/x-www-form-urlencoded":case "multipart/form-data":
 			tmp = tink_core_Promise.next(ctx.parse(),function(pairs) {
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser6(null,{ fileName : "src/app/Root.hx", lineNumber : 106, className : "tink.web.routing.Router0", methodName : "otto"}).tryParse(tink_querystring_Pairs.ofIterable(pairs))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser8(null,{ fileName : "src/app/Root.hx", lineNumber : 94, className : "tink.web.routing.Router0", methodName : "otto"}).tryParse(tink_querystring_Pairs.ofIterable(pairs))));
 			});
 			break;
 		default:
@@ -29960,15 +30506,15 @@ tink_web_routing_Router1.prototype = {
 							return this.addNoLogUser(ctx,_g2);
 						} else {
 							var this1 = ctx.request.header.url;
-							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 						}
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "allProfile":
@@ -29977,11 +30523,11 @@ tink_web_routing_Router1.prototype = {
 						return this.allProfile(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "allUsers":
@@ -29990,11 +30536,11 @@ tink_web_routing_Router1.prototype = {
 						return this.allUsers(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "allUsersProfile":
@@ -30003,11 +30549,11 @@ tink_web_routing_Router1.prototype = {
 						return this.allUsersProfile(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "connectedUser":
@@ -30016,11 +30562,11 @@ tink_web_routing_Router1.prototype = {
 						return this.connectedUser(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "deleteUser":
@@ -30030,15 +30576,15 @@ tink_web_routing_Router1.prototype = {
 							return this.deleteUser(ctx,_g2);
 						} else {
 							var this1 = ctx.request.header.url;
-							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 						}
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "loginpage":
@@ -30047,11 +30593,11 @@ tink_web_routing_Router1.prototype = {
 						return this.loginPage(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "logout":
@@ -30060,11 +30606,11 @@ tink_web_routing_Router1.prototype = {
 						return this.logout(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "profile":
@@ -30074,15 +30620,15 @@ tink_web_routing_Router1.prototype = {
 							return this.profile(ctx,_g2);
 						} else {
 							var this1 = ctx.request.header.url;
-							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 						}
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "recup":
@@ -30092,15 +30638,15 @@ tink_web_routing_Router1.prototype = {
 							return this.recup(ctx,_g2);
 						} else {
 							var this1 = ctx.request.header.url;
-							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 						}
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "setup":
@@ -30109,16 +30655,16 @@ tink_web_routing_Router1.prototype = {
 						return this.setup(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			default:
 				var this1 = ctx.request.header.url;
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 			}
 			break;
 		case "PATCH":
@@ -30128,15 +30674,15 @@ tink_web_routing_Router1.prototype = {
 						return this.upatche(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 			} else {
 				var this1 = ctx.request.header.url;
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 			}
 			break;
 		case "POST":
@@ -30147,11 +30693,11 @@ tink_web_routing_Router1.prototype = {
 						return this.otto(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "recProfile":
@@ -30160,11 +30706,11 @@ tink_web_routing_Router1.prototype = {
 						return this.recProfile(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "recUser":
@@ -30173,11 +30719,11 @@ tink_web_routing_Router1.prototype = {
 						return this.recUser(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "restore":
@@ -30186,11 +30732,11 @@ tink_web_routing_Router1.prototype = {
 						return this.restore(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			case "signup":
@@ -30199,21 +30745,21 @@ tink_web_routing_Router1.prototype = {
 						return this.signup(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 				}
 				break;
 			default:
 				var this1 = ctx.request.header.url;
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 			}
 			break;
 		default:
 			var this1 = ctx.request.header.url;
-			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 63, className : "tink.web.routing.Router1", methodName : "route"}))));
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 48, className : "tink.web.routing.Router1", methodName : "route"}))));
 		}
 	}
 	,setup: function(ctx) {
@@ -30562,63 +31108,89 @@ tink_web_routing_Router2.prototype = {
 		var l = ctx.parts.length - ctx.depth;
 		var _g = ctx.request.header.method;
 		var _g1 = ctx.part(0);
-		var _g2 = l > 0;
-		var _g3 = l > 1;
+		var _g2 = ctx.part(1);
+		var _g3 = ctx.part(2);
+		var _g4 = l > 0;
+		var _g5 = l > 1;
+		var _g6 = l > 2;
+		var _g7 = l > 3;
 		switch(_g) {
 		case "GET":
-			if(_g1 == "slots") {
-				if(_g2 == true) {
-					if(_g3 == false) {
-						return this.getSlots(ctx);
+			switch(_g1) {
+			case "book-test":
+				if(_g4 == true) {
+					if(_g5 == false) {
+						return this.bookTest(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 				}
-			} else {
+				break;
+			case "slots":
+				if(_g4 == true) {
+					if(_g5 == true) {
+						if(_g6 == true) {
+							if(_g7 == false) {
+								return this.getAvailableSlots(ctx,_g2,_g3);
+							} else {
+								var this1 = ctx.request.header.url;
+								return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
+							}
+						} else {
+							var this1 = ctx.request.header.url;
+							return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
+						}
+					} else {
+						var this1 = ctx.request.header.url;
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
+					}
+				} else {
+					var this1 = ctx.request.header.url;
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
+				}
+				break;
+			default:
 				var this1 = ctx.request.header.url;
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 			}
 			break;
 		case "POST":
-			if(_g1 == "confirm") {
-				if(_g2 == true) {
-					if(_g3 == false) {
-						return this.confirm(ctx);
+			if(_g1 == "book") {
+				if(_g4 == true) {
+					if(_g5 == false) {
+						return this.book(ctx);
 					} else {
 						var this1 = ctx.request.header.url;
-						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+						return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 					}
 				} else {
 					var this1 = ctx.request.header.url;
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 				}
 			} else {
 				var this1 = ctx.request.header.url;
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 			}
 			break;
 		default:
 			var this1 = ctx.request.header.url;
-			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 66, className : "tink.web.routing.Router2", methodName : "route"}))));
+			return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(404,"Not Found: [" + ctx.request.header.method + "] " + (this1.query == null ? this1.path : (this1.path == null ? "null" : this1.path) + "?" + (this1.query == null ? "null" : this1.query)),{ fileName : "src/app/Root.hx", lineNumber : 67, className : "tink.web.routing.Router2", methodName : "route"}))));
 		}
 	}
-	,getSlots: function(ctx) {
+	,bookTest: function(ctx) {
 		var _gthis = this;
-		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser5(null,{ fileName : "src/routes/BookingRoute.hx", lineNumber : 14, className : "tink.web.routing.Router2", methodName : "getSlots"}).tryParse(new tink_url__$Query_QueryStringParser(ctx.request.header.url.query,"&","=",0)))),function(__query__) {
-			var query = { artistId : __query__._19, date : __query__._20, studioId : __query__._21};
-			return tink_core_Promise.next(_gthis.target.getSlots(query),function(__data__) {
-				if(ctx.accepts("application/json")) {
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer6().write(__data__),[]))));
-				}
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/routes/BookingRoute.hx", lineNumber : 14, className : "tink.web.routing.Router2", methodName : "getSlots"}))));
+		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser5(null,{ fileName : "src/routes/IBookingRoute.hx", lineNumber : 6, className : "tink.web.routing.Router2", methodName : "bookTest"}).tryParse(new tink_url__$Query_QueryStringParser(ctx.request.header.url.query,"&","=",0)))),function(__query__) {
+			var query = { artistId : __query__._19, end : __query__._20, start : __query__._21, studioId : __query__._22};
+			return tink_core_Promise.next(_gthis.target.bookTest(query),function(v) {
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.ofString(v))));
 			});
 		});
 	}
-	,confirm: function(ctx) {
+	,book: function(ctx) {
 		var _gthis = this;
 		var _g;
 		var _g1 = ctx.request.header.contentType();
@@ -30629,21 +31201,68 @@ tink_web_routing_Router2.prototype = {
 			_g = "application/json";
 		}
 		var tmp;
-		if(_g == "application/json") {
+		switch(_g) {
+		case "application/json":
 			tmp = tink_core_Promise.next(ctx.allRaw(),function(b) {
 				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_json_Parser6().tryParse(b.toString())));
 			});
-		} else {
+			break;
+		case "application/x-www-form-urlencoded":case "multipart/form-data":
+			tmp = tink_core_Promise.next(ctx.parse(),function(pairs) {
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser6(null,{ fileName : "src/routes/IBookingRoute.hx", lineNumber : 9, className : "tink.web.routing.Router2", methodName : "book"}).tryParse(tink_querystring_Pairs.ofIterable(pairs))));
+			});
+			break;
+		default:
 			var invalid = _g;
-			tmp = new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(406,"Cannot process Content-Type " + invalid,{ fileName : "tink/web/macros/Routing.hx", lineNumber : 672, className : "tink.web.routing.Router2", methodName : "confirm"}))));
+			tmp = new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(406,"Cannot process Content-Type " + invalid,{ fileName : "tink/web/macros/Routing.hx", lineNumber : 672, className : "tink.web.routing.Router2", methodName : "book"}))));
 		}
 		return tink_core_Promise.next(tmp,function(__body__) {
-			var body = { artistId : __body__._22, endTime : __body__._23, id : __body__._24, startTime : __body__._25, status : __body__._26, studioId : __body__._27};
-			return tink_core_Promise.next(_gthis.target.confirm(body),function(__data__) {
+			var body = { artistId : __body__._23, end : __body__._24, start : __body__._25, studioId : __body__._26};
+			return tink_core_Promise.next(_gthis.target.book(body),function(_) {
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(new tink_http__$Response_OutgoingResponseData(new tink_http_ResponseHeaderBase(200,null,[new tink_http_HeaderField("content-length","0")].concat([]),"HTTP/1.1"),new tink_streams_Single(new tink_core__$Lazy_LazyConst(tink_Chunk.EMPTY))))));
+			});
+		});
+	}
+	,getAvailableSlots: function(ctx,artistId,studioId) {
+		var _gthis = this;
+		return tink_core_Promise.next(new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(new tink_querystring_Parser7(null,{ fileName : "src/routes/IBookingRoute.hx", lineNumber : 12, className : "tink.web.routing.Router2", methodName : "getAvailableSlots"}).tryParse(new tink_url__$Query_QueryStringParser(ctx.request.header.url.query,"&","=",0)))),function(__query__) {
+			var query = { date : __query__._27};
+			var _gthis1 = _gthis.target;
+			var p;
+			var _g = function(s) {
+				return tink_core_OutcomeTools.sure(tink_Stringly.parseInt(s));
+			};
+			var a1 = artistId;
+			var _g1 = tink_core_TypedError.catchExceptions(function() {
+				return _g(a1);
+			},null,{ fileName : "tink/Stringly.hx", lineNumber : 171, className : "tink._Stringly.Stringly_Impl_", methodName : "parse"});
+			switch(_g1._hx_index) {
+			case 0:
+				p = _g1.data;
+				break;
+			case 1:
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(_g1.failure)));
+			}
+			var _g1 = function(s) {
+				return tink_core_OutcomeTools.sure(tink_Stringly.parseInt(s));
+			};
+			var a11 = studioId;
+			var _g2 = tink_core_TypedError.catchExceptions(function() {
+				return _g1(a11);
+			},null,{ fileName : "tink/Stringly.hx", lineNumber : 171, className : "tink._Stringly.Stringly_Impl_", methodName : "parse"});
+			var p1;
+			switch(_g2._hx_index) {
+			case 0:
+				p1 = _g2.data;
+				break;
+			case 1:
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(_g2.failure)));
+			}
+			return tink_core_Promise.next(_gthis1.getAvailableSlots(p,p1,query),function(__data__) {
 				if(ctx.accepts("application/json")) {
-					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer7().write(__data__),[]))));
+					return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Success(tink_web_routing_Response.textual(200,"application/json",new tink_json_Writer6().write(__data__),[]))));
 				}
-				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/routes/BookingRoute.hx", lineNumber : 20, className : "tink.web.routing.Router2", methodName : "confirm"}))));
+				return new tink_core__$Future_SyncFuture(new tink_core__$Lazy_LazyConst(tink_core_Outcome.Failure(new tink_core_TypedError(415,"Unsupported Media Type",{ fileName : "src/routes/IBookingRoute.hx", lineNumber : 12, className : "tink.web.routing.Router2", methodName : "getAvailableSlots"}))));
 			});
 		});
 	}
@@ -30776,7 +31395,7 @@ $hxClasses["views.Home"] = views_Home;
 views_Home.__name__ = "views.Home";
 views_Home.render = function(data) {
 	var ret = tink_template_Html.buffer();
-	ret.out += "\n<div class=\"\">\n     \n\n\n     \n     ";
+	ret.out += "\n<div class=\"cocobox\">\n     \n\n     ";
 	var b = tink_template_Html.escape(data);
 	ret.out += b;
 	ret.out += "\n   \n    </div>\n";
@@ -30930,7 +31549,7 @@ tink_url_Path.root = "/";
 haxe_crypto_Base64.CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 haxe_crypto_Base64.BYTES = haxe_io_Bytes.ofString(haxe_crypto_Base64.CHARS);
 cross_Config.num = Std.parseInt(haxe_Resource.getString("res"));
-cross_Config.localPort = 8080;
+cross_Config.localPort = 9090;
 cross_Config.localIP = "localhost";
 cross_Config.local = false;
 cross_Config.PORT = process.env.PORT;

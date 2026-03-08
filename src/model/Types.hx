@@ -1,24 +1,48 @@
 package model;
 
-import tink.sql.Types;
+
 
 #if server
+import tink.sql.Types;
 typedef SqlString = VarChar<255>;
 typedef SqlText = Text;
 typedef SqlDateTime = DateTime;
 #else
+typedef Id<T> = Int;
 typedef SqlString = String;
 typedef SqlText = String;
 typedef SqlDateTime = Date;
 #end
 
 
-
-//not a table 
-typedef Slot = {
+typedef SlotData = {
     final start:Date;
     final end:Date;
-    @:optional final available:Bool; // Utile pour l'UI
+    @:optional final available:Bool;
+}
+
+@:forward
+abstract Slot(SlotData) from SlotData to SlotData {
+    public inline function new(data:SlotData) {
+        this = data;
+    }
+
+    /**
+     * Factory pour créer un Slot à partir de minutes (Range)
+     */
+    public static function fromRange(date:Date, sMin:Int, eMin:Int):Slot {
+        return new Slot({
+            start: setTime(date, sMin),
+            end: setTime(date, eMin),
+            available: true
+        });
+    }
+
+    static function setTime(base:Date, totalMinutes:Int):Date {
+        var h = Std.int(totalMinutes / 60);
+        var m = totalMinutes % 60;
+        return new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0);
+    }
 }
 
 typedef Artist = {

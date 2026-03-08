@@ -21,6 +21,7 @@
 -lib tink_json
 -lib compiletime
 -lib coconut.vdom
+-lib coconut.ui
 -lib jQueryExtern
 -main app.Client
 -js www/statics/client.js

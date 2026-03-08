@@ -9,7 +9,7 @@ class Config {
 static var num=haxe.Resource.getString("res").parseInt();
 
 //static var configSwitch=['192.168.1.34','localhost'];
-public static var localPort=8080;
+public static var localPort=9090;
 public static var localIP='localhost';//atchoum
 
 public static var local:Bool= false;

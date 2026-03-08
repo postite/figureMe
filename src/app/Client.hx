@@ -11,13 +11,12 @@ using Debug;
 import tink.url.Host;
 import command.*;
 import cross.Config;
-
+import cross.ICrossRoot;
 
 class Client<T> {
 	
 	var remote:Remote<ICrossRoot>;
 
-	
 	function new(){
 
 			setupConfig();
